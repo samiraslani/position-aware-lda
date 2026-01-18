@@ -4,116 +4,141 @@ This repository accompanies a preprint describing **position-aware Latent Dirich
 
 ## Summary
 
-paLDA is designed for settings where sequences are already aligned to a common coordinate system (e.g., protein multiple sequence alignments, reference-mapped viral genomes). Unlike classical topic models that ignore order, paLDA models each aligned position explicitly, enabling motif profiles to be interpreted as **position-resolved residue distributions**.
+paLDA is designed for settings where sequences are already aligned to a common coordinate system (e.g., protein multiple sequence alignments, reference-mapped viral proteins/genomes). Unlike classical topic models that ignore order, paLDA models each aligned position explicitly, enabling motif profiles to be interpreted as **position-resolved residue distributions**.
 
 Key outcomes demonstrated in the preprint (England SARS-CoV-2 spike dataset):
-- Identification of a small set of **distinct motif profiles** (final `K=3`) capturing major population structure.
-- Clear **interpretability** through per-position posterior residue probabilities.
+- Identification of a small set of **distinct motif profiles** (final K = 3) capturing major population structure.
+- **Interpretability** through per-position posterior residue probabilities.
 - **Population-level distribution shift detection** over time using sequence log-evidence under a fixed historical model.
-- **Residue-level attribution** of emergence episodes via Dirichlet-smoothed probability contrasts and signed KL contributions.
+- **Residue-level attribution** of emergence episodes via Dirichlet-smoothed probability estimates and signed KL contributions.
 
 ## Algorithm Overview
 
 ### Inputs
-- A set of aligned sequences \(\{s_n\}_{n=1}^N\), each of length \(P\), over a residue alphabet \(A\) (including a gap symbol).
+- Aligned sequences: {s_n}_{n=1..N}, each of length P, over a residue alphabet A (including the gap symbol "-").
 - Hyperparameters:
-  - \(\boldsymbol{\alpha}\): Dirichlet prior over dataset-level motif proportions.
-  - \(\boldsymbol{\beta}_{k,p}\): Dirichlet prior over residue distributions for motif \(k\) at position \(p\).
+  - alpha = (alpha_1, ..., alpha_K): Dirichlet prior over dataset-level motif proportions.
+  - beta_{k,p} = (beta_{k,p,a})_{a in A}: Dirichlet prior over the residue distribution for motif k at position p.
 
 ### Pre-processing (dimensionality reduction)
-To focus modeling on informative variation, we apply **entropy-based filtering** over alignment columns and retain only positions above a chosen threshold. This reduces the effective dimensionality while preserving variable (informative) sites.
+To focus modeling on informative variation, we apply **entropy-based filtering** over alignment columns and retain only positions above a chosen threshold. This reduces the *effective* sequence dimensionality while preserving variable (informative) sites.
 
 ### Generative model (paLDA)
-- Draw global motif proportions:
-  - \(\boldsymbol{\phi} \sim \mathrm{Dirichlet}(\boldsymbol{\alpha})\)
-- For each motif \(k\) and position \(p\), draw a categorical residue distribution:
-  - \(\boldsymbol{\theta}_{k,p} \sim \mathrm{Dirichlet}(\boldsymbol{\beta}_{k,p})\)
-- For each sequence \(n\):
-  - Draw a single motif assignment:
-    - \(z_n \sim \mathrm{Categorical}(\boldsymbol{\phi})\)
-  - For each position \(p\), draw the observed residue:
-    - \(a_{n,p} \sim \mathrm{Categorical}(\boldsymbol{\theta}_{z_n,p})\)
+paLDA is a hierarchical model:
 
-This yields a motif profile as a collection of position-specific residue distributions \(\{\boldsymbol{\theta}_{k,p}\}_{p=1}^P\).
+1) Draw global motif proportions:
+- phi ~ Dirichlet(alpha)
+
+2) For each motif k = 1..K and position p = 1..P, draw a categorical residue distribution:
+- theta_{k,p} ~ Dirichlet(beta_{k,p})
+
+3) For each sequence n = 1..N:
+- Draw a single motif assignment:
+  - z_n ~ Categorical(phi)
+- For each position p = 1..P, draw the observed residue:
+  - a_{n,p} ~ Categorical(theta_{z_n,p})
+
+A motif profile is the collection of position-specific residue distributions {theta_{k,p}}_{p=1..P}.
 
 ### Inference (collapsed Gibbs sampling)
-We integrate out \(\boldsymbol{\phi}\) and \(\boldsymbol{\Theta}\) using Dirichlet–Categorical conjugacy and sample motif assignments \(z_n\) via collapsed Gibbs updates. Posterior mean estimates are then computed:
-- \(\widehat{\phi}_k\): estimated motif prevalence
-- \(\widehat{\theta}_{k,p,a}\): estimated residue probabilities per motif and position
+Inference integrates out phi and {theta_{k,p}} using Dirichlet–Categorical conjugacy, and samples motif assignments z_n via collapsed Gibbs updates.
+
+Posterior mean estimates:
+- phi_hat_k: estimated motif prevalence
+- theta_hat_{k,p,a}: estimated residue probability for residue a at position p under motif k
 
 ### Motif refinement and hierarchical analysis (optional)
 To reduce redundancy among motifs:
-- Initialize with \(K_0\) motifs
+- Initialize with K0 motifs
 - Fit paLDA, measure motif separability (Topic Separation Index; TSI), merge weakly separated motifs, and refit
 - Optionally refit paLDA within each motif to resolve substructure (hierarchical paLDA)
 
 ## Interpretable Outputs
 
 paLDA provides posterior estimates that can be interpreted directly:
-- **Motif prevalence** via \(\widehat{\boldsymbol{\phi}}\)
-- **Motif signatures** as position-specific residue probability profiles \(\widehat{\boldsymbol{\theta}}_{k,p,\cdot}\)
-- **Motif comparisons** using distributional distances (e.g., Hellinger distance) across motifs at each position
+- Motif prevalence: phi_hat
+- Motif signatures: theta_hat_{k,p,.} (a residue probability distribution at each aligned position)
+- Motif comparisons: distributional distances (e.g., Hellinger distance) across motifs at each position
 
-In the main results figure for England (final \(K=3\)):
-- Each motif panel highlights positions where that motif differs from others (using a Hellinger-distance threshold).
-- For each differing position, the top residues are shown with heights proportional to posterior probabilities.
+In the England motif figure (final K = 3):
+- One panel per motif.
+- The figure highlights positions where a motif differs from the others (based on a per-position distance threshold).
+- At each highlighted position, the top residues are shown with heights proportional to their posterior probabilities.
 
 ## Posterior-driven Downstream Analyses
 
 ### 1) Variant emergence detection (population-level shift)
 We detect distribution shifts by scoring sequences in future windows under a **fixed historical model**:
-- Partition sequences into temporal windows \(\{\mathcal{D}_t\}\)
-- Train paLDA on a historical window (e.g., \(\mathcal{D}_{t-2}\))
-- Score sequences in subsequent windows (e.g., \(\mathcal{D}_{t-1}\), \(\mathcal{D}_t\)) using the marginal likelihood
-- Define OOD score as negative log-evidence:
-  - \(\mathrm{OOD}(s) = -\log p(s)\)
-- Set an adaptive novelty threshold using a high reference quantile (e.g., 0.99)
-- Track the fraction of flagged sequences per window; sustained excursions indicate emergence episodes
+
+- Partition sequences into temporal windows {D_t}.
+- For each t >= 3:
+  - Fit paLDA on the historical reference window D_{t-2}.
+  - Score sequences in D_{t-1} and D_t under the model from D_{t-2}.
+
+For a sequence s = (a_1, ..., a_P), the marginal likelihood under the historical model is:
+- p(s) = sum_{k=1..K} phi_hat_k * prod_{p=1..P} theta_hat_{k,p,a_p}
+
+Define the out-of-distribution (OOD) score:
+- OOD(s) = -log p(s)
+
+Adaptive thresholding:
+- Set tau_{t-2} as the 0.99 quantile of OOD(s) over sequences in D_{t-2}.
+- Flag sequences in D_{t-1} and D_t as novel if OOD(s) > tau_{t-2}.
+
+Window-level summary:
+- Compute the fraction of flagged sequences per window.
+- Declare an emergence episode when the flagged fraction exceeds a baseline by at least delta for m consecutive windows (m = 2 in the preprint).
 
 ### 2) Residue-level attribution (what changed)
-To explain an emergence episode, we compare residue distributions between:
-- A pre-episode baseline set of windows, and
-- The warning/emergence windows
+To explain an emergence episode, we compare position-specific residue frequencies between:
+- a pre-episode baseline period (pre), and
+- the warning/emergence period (warn)
 
-We estimate **Dirichlet-smoothed** position-wise residue probabilities and compute signed per-residue KL contributions, then rank position–residue pairs by magnitude to obtain a concise list of episode-specific drivers.
+We estimate **Dirichlet-smoothed** residue probabilities at each position:
+- p(a | p) = (c_{p,a} + alpha_smooth) / (sum_{a' in A} c_{p,a'} + alpha_smooth * |A|)
+
+where c_{p,a} is the count of residue a at position p in the chosen sequence pool.
+
+Signed per-residue KL contribution (as used in the manuscript):
+- sKL_p(a) = p_pre(a | p) * log( p_pre(a | p) / p_warn(a | p) )
+
+Ranking position–residue pairs by |sKL_p(a)| yields a concise list of the most episode-specific residue shifts.
 
 ## Dataset and Experimental Context (as used in the preprint)
 
-- Application to SARS-CoV-2 spike protein sequences from the GISAID EpiCoV database.
-- Analysis emphasizes the England subset (29,204 sequences; Feb 2020–Mar 2024).
-- Sequences are mapped to a reference coordinate system; insertions removed and deletions represented as gaps; final aligned length is 1,273 positions.
-- Final motif set for England: **K = 3**, producing three interpretable motif profiles aligned with major population structure.
-- Temporal surveillance using fixed historical models yields strong OOD excursions aligned with major VOC transitions; residue-level attribution highlights known defining spike sites during these episodes.
+- SARS-CoV-2 spike protein sequences sourced from the GISAID EpiCoV database.
+- Curated and quality-controlled dataset assembled following the pipeline described by Vadim (see manuscript citation and acknowledgments).
+- Sequences are mapped to a common reference coordinate system:
+  - insertions removed
+  - deletions represented with the gap symbol "-"
+  - final aligned spike length: 1273 positions
+- The England subset contains 29,204 sequences collected between 16 Feb 2020 and 10 Mar 2024.
+- Final motif set for England: K = 3 (three interpretable motif profiles).
 
-## How to Read the Figures (high level)
+## How to Read the Key Figures (high level)
 
-- Motif profile figure (England):
+- Motif profile figure (England; K = 3):
   - One panel per motif.
-  - Only positions with meaningful motif differences are displayed.
-  - Within each displayed position, the top residues (highest posterior probability) are shown.
+  - Positions shown are those where the motif differs from others.
+  - At each shown position, the top residues are displayed with heights proportional to posterior probability.
 
 - Emergence detection figure (England):
-  - Time series of flagged fractions under historical models (adaptive thresholding).
-  - Shaded intervals indicate detected episodes.
-  - Associated bar plots summarize the highest-ranked residue shifts per episode (signed KL contributions).
+  - Time series of flagged fractions under historical models (quantile-based thresholding).
+  - Detected episodes correspond to sustained excursions above baseline.
+  - Residue attribution plots summarize the highest-ranked residue shifts per episode.
 
 ## Repository Structure (suggested)
 
-- `paper/`  
-  LaTeX sources, figures, supplementary materials.
-- `src/`  
-  Core model implementation (paLDA, Gibbs sampling, utilities).
-- `experiments/`  
-  Dataset-specific pipelines (England, other countries), windowing, OOD scoring, attribution.
-- `notebooks/`  
-  Exploratory analyses and figure generation scripts.
-- `data/` (optional; see GISAID terms)  
-  This repository should not redistribute GISAID sequence data unless permitted. Prefer storing derived/aggregated artifacts and scripts.
+- paper/            LaTeX sources, figures, supplementary materials
+- src/              Core model implementation (paLDA, Gibbs sampling, utilities)
+- experiments/      Dataset-specific pipelines (windowing, OOD scoring, attribution)
+- notebooks/        Exploratory analyses and figure generation
 
 ## Citation and Attribution
 
-If you use this code or build on this work, please cite the associated preprint.  
-The curated and quality-controlled dataset and preprocessing pipeline were assembled following Vadim’s work (referenced in the manuscript and acknowledgments).  
+If you use this code or build on this work, please cite the associated preprint.
+
+The curated dataset and quality-control pipeline were assembled following Vadim’s work (referenced in the manuscript and acknowledgments).
 
 ## Notes on Data Access
 
