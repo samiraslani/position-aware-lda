@@ -115,7 +115,7 @@ Ranking position–residue pairs by |sKL_p(a)| yields a concise list of the most
 - The England subset contains 29,204 sequences collected between 16 Feb 2020 and 10 Mar 2024.
 - Final motif set for England: K = 3 (three interpretable motif profiles).
 
-## How to Read the Key Figures (high level)
+## How to Read the Key Figures
 
 - Motif profile figure (England; K = 3):
   - One panel per motif.
@@ -127,18 +127,12 @@ Ranking position–residue pairs by |sKL_p(a)| yields a concise list of the most
   - Detected episodes correspond to sustained excursions above baseline.
   - Residue attribution plots summarize the highest-ranked residue shifts per episode.
 
-## Repository Structure (suggested)
-
-- paper/            LaTeX sources, figures, supplementary materials
-- src/              Core model implementation (paLDA, Gibbs sampling, utilities)
-- experiments/      Dataset-specific pipelines (windowing, OOD scoring, attribution)
-- notebooks/        Exploratory analyses and figure generation
 
 ## Citation and Attribution
 Copyright (c) 2025 Shirin Amiraslani  
 All Rights Reserved.
 
-This code is provided for academic evaluation purposes only.
+This repository is provided for academic evaluation purposes only.
 You may not copy, modify, distribute, or use this software for
 any commercial or research purposes without explicit written
 permission from the author.
