@@ -135,10 +135,13 @@ Ranking position–residue pairs by |sKL_p(a)| yields a concise list of the most
 - notebooks/        Exploratory analyses and figure generation
 
 ## Citation and Attribution
+Copyright (c) 2025 Shirin Amiraslani  
+All Rights Reserved.
 
-If you use this code or build on this work, please cite the associated preprint.
-
-The curated dataset and quality-control pipeline were assembled following Vadim’s work (referenced in the manuscript and acknowledgments).
+This code is provided for academic evaluation purposes only.
+You may not copy, modify, distribute, or use this software for
+any commercial or research purposes without explicit written
+permission from the author.
 
 ## Notes on Data Access
 
