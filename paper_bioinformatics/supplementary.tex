@@ -1,0 +1,298 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage[hidelinks]{hyperref}
+\usepackage[round,authoryear]{natbib}
+\graphicspath{{../results/figures/}}
+\captionsetup{font=small,labelfont=bf}
+
+\renewcommand{\thesection}{S\arabic{section}}
+\renewcommand{\thefigure}{S\arabic{figure}}
+\renewcommand{\thetable}{S\arabic{table}}
+
+\newcommand{\paLDA}{\textsc{paLDA}}
+\newcommand{\Dir}{\mathrm{Dir}}
+\newcommand{\MMD}{\mathrm{MMD}}
+\newcommand{\AUC}{\mathrm{AUC}}
+\newcommand{\code}[1]{\texttt{#1}}
+
+\title{\textbf{Supplementary information for}\\
+``Label-free monitoring statistics for genomic surveillance:
+position-aware mixture models are not better than simpler baselines''}
+\date{}
+
+\begin{document}
+\maketitle
+
+\section{The position-indexed and flat-vocabulary formulations coincide}
+\label{sec:equiv}
+
+The main text states that for aligned sequences of fixed length, the
+position-indexed model fitted here and the flat-vocabulary mixture of unigrams
+used in the topic-model literature \citep[\S4.2]{blei2003} are the same model.
+The argument has two parts, one for the likelihood and one for the prior.
+
+Write a flat profile over (position, residue) pairs as $\beta_k(p,a)$,
+normalised so that $\sum_{p,a}\beta_k(p,a) = 1$, and factor it into a weight
+for each position and a distribution over residues within that position,
+\begin{equation}
+\beta_k(p,a) = c_{k,p}\,\theta_{k,p,a},
+\qquad
+c_{k,p} = \sum_{a}\beta_k(p,a),
+\qquad
+\sum_{a}\theta_{k,p,a} = 1 .
+\label{eq:factor}
+\end{equation}
+The likelihood of a sequence $s$ under the flat profile is
+\begin{equation}
+\prod_{p=1}^{P}\beta_k(p,s_p)
+= \Bigl(\prod_{p=1}^{P} c_{k,p}\Bigr)\prod_{p=1}^{P}\theta_{k,p,s_p}.
+\label{eq:lik-factor}
+\end{equation}
+Every sequence contributes exactly one token at each column, so the factor
+$\prod_p c_{k,p}$ is the same for every sequence. It multiplies every
+sequence's likelihood under profile $k$ by one constant and is therefore
+absorbed into the mixing weight of that profile, leaving the position-indexed
+likelihood.
+
+For the prior, suppose $\beta_k \sim \Dir(\eta \mathbf{1}_{PA})$. The
+aggregation property of the Dirichlet distribution states that summing the
+coordinates of a Dirichlet vector within disjoint groups gives a Dirichlet
+vector whose parameters are the group sums, and that the normalised
+within-group vectors are Dirichlet and independent of the group totals.
+Grouping the $PA$ coordinates by position gives $P$ groups of $A$ coordinates
+each, every coordinate carrying parameter $\eta$, so the group sums satisfy
+\begin{equation}
+c_{k,\cdot} \sim \Dir(\eta A \mathbf{1}_P),
+\qquad
+\theta_{k,p,\cdot} \sim \Dir(\eta \mathbf{1}_A)
+\ \text{ independently across } p .
+\label{eq:agg}
+\end{equation}
+The second of these is exactly the prior used in the main text. Indexing
+emissions by position is therefore a reparameterisation rather than a different
+model.
+
+This also answers the usual objection to bag-of-words representations of
+ordered data. Exchangeability loses nothing here, because the multiset of
+(position, residue) pairs determines the sequence.
+
+\section{Implementation verification}
+\label{sec:verify}
+
+The reference sampler iterates over sequences and positions in Python and
+cannot deliver the several thousand model fits these experiments require. A
+vectorised sampler and a compiled \code{numba} kernel were written and verified
+before any experiment was run.
+
+\begin{table}[htbp]\centering\small
+\caption{Verification checks performed before the experiments.}
+\label{tab:verify}
+\begin{tabular}{ll}
+\toprule
+Check & Result \\
+\midrule
+Vectorised sampler vs reference, common seed
+  & bit-identical, $\max|\Delta\hat\theta| = 0$ \\
+Compiled kernel vs reference, 3000-sequence window
+  & same mode; $\max|\Delta\hat\theta| = 0.0000$ after label matching \\
+\quad (different random stream)
+  & Spearman $\rho = 1.000$ between score vectors \\
+  & identical flagging at the $0.95$ and $0.99$ quantiles \\
+Compiled kernel speed-up & $\approx 120\times$ \\
+Preprocessing vs established England entropy filter
+  & same 83 of 1273 columns, max difference $4.4\times10^{-16}$ \\
+Matching-kernel MMD vs squared $L_2$ profile distance
+  & agreement to $6\times10^{-8}$ \\
+Unbiased MMD under the null & centred at zero \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The label-matching step in the second row addresses label switching. The
+posterior of a finite mixture is invariant to the $K!$ relabellings of the
+profiles, so posterior means indexed by component label are meaningful only if
+the chain stays in one labelling. Two independent chains reaching the same mode
+after matching, with $\max|\Delta\hat\theta| = 0.0000$, is the evidence that no
+relabelling step is needed on these data.
+
+\section{The matching-kernel MMD is a marginal statistic}
+\label{sec:mmd}
+
+Let $\phi(s) \in \{0,1\}^{PA}$ be the one-hot embedding of a sequence, with a
+one in coordinate $(p,a)$ when $s_p = a$. Then $\langle\phi(x),\phi(y)\rangle$
+counts the positions at which $x$ and $y$ agree, so the normalised Hamming
+distance is $d_H(x,y) = 1 - \langle\phi(x),\phi(y)\rangle/P$ and the matching
+kernel is
+\begin{equation}
+k(x,y) = 1 - d_H(x,y) = \frac{\langle\phi(x),\phi(y)\rangle}{P}
+= \Bigl\langle \tfrac{\phi(x)}{\sqrt{P}}, \tfrac{\phi(y)}{\sqrt{P}}
+\Bigr\rangle .
+\label{eq:match}
+\end{equation}
+The kernel is therefore linear with feature map $\phi(\cdot)/\sqrt{P}$, so the
+mean embedding of a distribution $\mathbb{P}$ is
+$\mathbb{E}_{\mathbb{P}}[\phi(x)]/\sqrt{P}$. The coordinate of
+$\mathbb{E}_{\mathbb{P}}[\phi(x)]$ at $(p,a)$ is the probability that a
+sequence drawn from $\mathbb{P}$ carries residue $a$ at position $p$, which is
+the positional profile $\pi_r(a\mid p)$.
+
+Substituting both mean embeddings into the definition of the squared MMD gives
+\begin{equation}
+\MMD^2_{\mathrm{match}}
+= \Bigl\| \frac{\mu_r - \mu_t}{\sqrt{P}} \Bigr\|^2
+= \frac{1}{P}\sum_{p=1}^{P}\sum_{a\in\mathcal{A}}
+   \bigl(\pi_r(a\mid p) - \pi_t(a\mid p)\bigr)^2 ,
+\label{eq:mmd-linear}
+\end{equation}
+so the matching-kernel MMD is exactly the squared $L_2$ distance between the
+two positional profiles. It is a marginal statistic written in kernel notation,
+and it is included in the comparison deliberately: the gap between it and the
+Gaussian-kernel MMD measures the part of the signal that lives in the joint
+distribution over sequences rather than in the per-position marginals.
+
+\clearpage
+\section{Supplementary figures}
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=\textwidth]{fig8_critical_difference.pdf}
+\caption{Critical-difference diagram over 21 countries. Detectors joined by a
+bar are not distinguishable at $\alpha = 0.05$ under the Nemenyi post-hoc test.
+The width of the leading bar is the main result of the comparison: the apparent
+ordering among eleven of the fourteen detectors is within noise at this number
+of countries.}
+\label{fig:cd}
+\end{figure}
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=0.94\textwidth]{fig4_sampling_invariance.pdf}
+\caption{Sampling-invariance audit on England. (a) Every window subsampled to a
+common depth, 25 replicates. (b) $\AUC$ at fixed depth. (c) Rank correlations
+at native depth.}
+\label{fig:sampling}
+\end{figure}
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=\textwidth]{fig7_timeliness.pdf}
+\caption{Lead time of the first qualifying alert relative to the lineage's
+$1\%$ crossing, 89 events, at a false-alarm rate matched across detectors.}
+\label{fig:time}
+\end{figure}
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=\textwidth]{fig6_attribution.pdf}
+\caption{Attribution ablation over 60 events in 21 countries. Background,
+ranking statistic and ground truth are identical across the three warning
+pools; only the pool changes.}
+\label{fig:attr}
+\end{figure}
+
+\clearpage
+\section{Supplementary tables}
+
+\begin{table}[htbp]\centering\small
+\caption{Full detector comparison over 21 countries, including the timeliness
+columns omitted from the main text. Lead is the median lead time in days at a
+matched $10\%$ false-alarm rate, and ``early'' is the fraction of detections
+preceding the $1\%$ crossing.}
+\label{tab:full}
+\begin{tabular}{llrrrrrrr}
+\toprule
+Detector & Family & Rank & AUC & sd & $\Delta\AUC$ & Detect. & Lead & Early\\
+\midrule
+paLDA evidence shift $K{=}3$ & paLDA & 4.12 & 0.778 & 0.09 & --- & 0.79 & $-31$ & 0.23\\
+Profile symmetric KL & Marginal & 4.74 & 0.749 & 0.13 & 0.029 & 0.75 & $-30$ & 0.37\\
+paLDA evidence shift $K{=}1$ & paLDA & 5.17 & 0.760 & 0.10 & 0.018 & 0.79 & $-31$ & 0.27\\
+paLDA mean evidence $K{=}3$ & paLDA & 6.55 & 0.732 & 0.12 & 0.046 & 0.76 & $-45$ & 0.21\\
+paLDA flagged fraction $K{=}3$ & paLDA & 7.14 & 0.723 & 0.11 & 0.055 & 0.75 & $-31$ & 0.24\\
+MMD, matching kernel & Marginal & 7.43 & 0.706 & 0.12 & 0.072 & 0.79 & $-30$ & 0.36\\
+paLDA flagged fraction $K{=}1$ & paLDA & 7.60 & 0.712 & 0.10 & 0.066 & 0.79 & $-30$ & 0.29\\
+Profile Hellinger & Marginal & 7.62 & 0.695 & 0.13 & 0.083 & 0.67 & $-30$ & 0.37\\
+MMD, Gaussian (median heur.) & Kernel & 7.76 & 0.700 & 0.13 & 0.078 & 0.81 & $0$ & 0.42\\
+Hamming distance & Distance & 7.98 & 0.713 & 0.10 & 0.065 & 0.73 & $-59$ & 0.23\\
+HSIC vs window label & Kernel & 8.29 & 0.691 & 0.12 & 0.087 & 0.74 & $0$ & 0.41\\
+MMD, Gaussian (fixed bw) & Kernel & 8.76 & 0.683 & 0.12 & 0.095 & 0.74 & $-31$ & 0.35\\
+Novel residue fraction & Distance & 8.95 & 0.633 & 0.14 & 0.145 & 0.46 & $-59$ & 0.17\\
+MMD permutation test & Kernel & 12.90 & 0.520 & 0.05 & 0.258 & --- & --- & ---\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]\centering\small
+\caption{Per-country $\AUC$ for selected detectors, with the number of growth
+windows, quiet windows and usable lineage events in each country.}
+\label{tab:percountry}
+\begin{tabular}{lrrrrrrrr}
+\toprule
+Country & growth & quiet & events & paLDA shift & profile KL & paLDA flagged & MMD rbf & Hamming\\
+\midrule
+Australia & 4 & 16 & 3 & 0.703 & 0.750 & 0.547 & 0.766 & 0.531\\
+Belgium & 7 & 8 & 4 & 0.875 & 0.786 & 0.821 & 0.768 & 0.857\\
+Brazil & 13 & 19 & 4 & 0.704 & 0.692 & 0.623 & 0.688 & 0.711\\
+Canada & 15 & 18 & 5 & 0.700 & 0.822 & 0.761 & 0.659 & 0.654\\
+Denmark & 9 & 14 & 4 & 0.817 & 0.873 & 0.774 & 0.651 & 0.865\\
+England & 12 & 23 & 5 & 0.790 & 0.699 & 0.808 & 0.663 & 0.714\\
+France & 12 & 20 & 4 & 0.825 & 0.867 & 0.750 & 0.738 & 0.642\\
+Germany & 11 & 15 & 4 & 0.758 & 0.855 & 0.718 & 0.842 & 0.770\\
+Indonesia & 5 & 9 & 3 & 0.644 & 0.422 & 0.733 & 0.511 & 0.744\\
+Israel & 5 & 15 & 4 & 0.640 & 0.667 & 0.540 & 0.600 & 0.540\\
+Italy & 12 & 19 & 5 & 0.851 & 0.873 & 0.759 & 0.794 & 0.741\\
+Japan & 13 & 20 & 5 & 0.842 & 0.765 & 0.838 & 0.831 & 0.762\\
+Mexico & 10 & 11 & 4 & 0.873 & 0.691 & 0.850 & 0.655 & 0.759\\
+Netherlands & 9 & 15 & 4 & 0.815 & 0.837 & 0.593 & 0.830 & 0.681\\
+Russia & 4 & 13 & 3 & 0.750 & 0.442 & 0.904 & 0.327 & 0.885\\
+Scotland & 5 & 9 & 5 & 0.822 & 0.733 & 0.778 & 0.600 & 0.789\\
+South Korea & 8 & 19 & 4 & 0.678 & 0.730 & 0.559 & 0.664 & 0.553\\
+Spain & 14 & 18 & 6 & 0.663 & 0.778 & 0.635 & 0.782 & 0.647\\
+Sweden & 6 & 16 & 4 & 0.969 & 0.823 & 0.786 & 0.771 & 0.781\\
+Switzerland & 13 & 10 & 5 & 0.731 & 0.700 & 0.662 & 0.662 & 0.631\\
+USA & 11 & 30 & 4 & 0.891 & 0.918 & 0.739 & 0.897 & 0.715\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]\centering\small
+\caption{Countries attempted but excluded, with the reason. A country is
+excluded when it has too few growth or quiet windows to support an $\AUC$.}
+\label{tab:excluded}
+\begin{tabular}{lrl}
+\toprule
+Country & Events & Reason \\
+\midrule
+Austria   & 4 & growth $=0$, quiet $=11$ \\
+China     & 6 & growth $=0$, quiet $=11$ \\
+India     & 2 & too few usable events \\
+Poland    & 4 & growth $=4$, quiet $=5$ \\
+Singapore & 3 & growth $=0$, quiet $=16$ \\
+Turkey    & 4 & growth $=10$, quiet $=5$ \\
+Wales     & 5 & growth $=1$, quiet $=6$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]\centering\small
+\caption{England ground truth. Omicron BA.1 never reaches $50\%$ prevalence in
+this sample, so no growth interval exists for it and it is excluded as a
+scorable event.}
+\label{tab:truth}
+\begin{tabular}{lllrl}
+\toprule
+Lineage & First $\ge 1\%$ & First $\ge 50\%$ & Peak & Usable \\
+\midrule
+B.1.177 (20E/EU1)  & 2020-07 & 2020-10 & 0.682 & yes \\
+Alpha (B.1.1.7)    & 2020-11 & 2021-01 & 0.885 & yes \\
+Delta (B.1.617.2)  & 2021-04 & 2021-05 & 1.000 & yes \\
+Omicron BA.1       & 2022-01 & never   & 0.085 & no  \\
+Omicron BA.2       & 2022-01 & 2022-01 & 1.000 & yes \\
+Omicron BA.4/BA.5  & 2022-04 & 2022-06 & 0.944 & yes \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\bibliographystyle{plainnat}
+\bibliography{refs}
+
+\end{document}

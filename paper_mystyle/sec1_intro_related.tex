@@ -1,0 +1,264 @@
+\section{Introduction}
+\label{sec:intro}
+
+A surveillance programme that sequences a respiratory pathogen continuously has
+to answer the same question every month: given the sequences that arrived, is
+there enough reason to look more closely at the circulating population? The
+question is not whether any individual sequence is unusual, because in a
+population of hundreds of thousands some always are. The question is whether
+the population has moved away from what the recent past would have predicted,
+and if it has, which part of the genome moved. An alert that cannot answer the
+second half is hard to act on, because what the analyst does next --- check
+antigenic sites, look at a primer-binding region, or nothing --- depends on
+where the change sits.
+
+Most of the infrastructure built during the SARS-CoV-2 pandemic answers a
+neighbouring question: given a sequence, which named lineage does it belong to?
+Pango nomenclature and the \code{pangolin} assignment tool, together with
+platforms such as Nextstrain, made it possible to count lineages consistently
+across laboratories and to watch their frequencies rise and fall
+\citep{rambaut2020,otoole2021,hadfield2018}. This is necessary for
+communication and for retrospective epidemiology, but it is definitional rather
+than anticipatory. A lineage has to be recognised and named before sequences
+can be assigned to it.
+
+A second line of work developed unsupervised detectors that do not need
+predefined lineages \citep{chiara2023,lefebvre2025,icavar2025}. These have a
+common shape. Each one begins by calling mutations against a reference, each
+then models the frequency trajectory of a mutation or group of mutations across
+time, and each returns a ranked set of mutation groups. The object being
+monitored is therefore a mutation frequency rather than a sequence.
+
+Models of sequence composition developed separately. Position-specific profiles
+and motif finders have been standard for three decades
+\citep{eddy1998,bailey1994}, and topic models have been applied to biological
+sequence collections more recently \citep{wang2024,singh2022}. Both show that
+latent-profile representations of sequence variation are interpretable and
+track real biological structure. Neither issues an alert.
+
+The gap between these two literatures is a monitoring statistic defined
+directly on an arriving sequence, calibrated against the recent past, that
+supports a population-level alert and also identifies the residues responsible
+for that particular alert.
+
+\paLDA\ is a proposal of this form, and this paper evaluates it. The model is a
+Bayesian finite mixture of position-specific residue profiles fitted to aligned
+spike sequences. Each sequence is assigned to exactly one of $K$ latent
+profiles, and each profile specifies an independent residue distribution at
+every retained alignment column. A model is fitted on one month of sequences
+and used to score the sequences of the following months by their negative log
+marginal evidence. The alarm is the fraction of scores exceeding the reference
+month's own $0.99$ quantile, and the residues driving an alarm are identified
+by contrasting the flagged sequences against the preceding background.
+
+Our contribution is not the model, which is prior art in two literatures
+(\S\ref{sec:related}), but the evaluation, which did not previously exist. We
+ask three questions, and the answers to all three are negative or close to it.
+
+\begin{enumerate}
+\item \emph{Is the evidence score a good monitoring statistic?} We compare it
+against thirteen alternatives, including kernel two-sample tests, profile
+divergences and genetic distance, on 21 countries, using a retrospective ground
+truth built from published lineage-defining substitutions. The evidence score
+is competitive but not best, and the particular summary the method alarms on,
+the flagged fraction, is worse than reading the same fitted model as a mean
+evidence shift.
+
+\item \emph{Is the alarm calibrated?} We construct permutation nulls in which
+no lineage is emerging. The configured episode rule declares an emergence in
+$73.5\%$ of such series. A kernel two-sample test with a permutation $p$-value
+holds its nominal rate on the same nulls. Separately, correcting an unrelated
+windowing error changes England's episode count from three to two on a margin
+of one sequence in 107, which shows the same fragility without any simulation.
+
+\item \emph{Does the model contribute to the residue attribution?} The
+attribution step uses empirical frequencies only, and the model enters only by
+selecting which sequences go into the comparison. Against a size-matched random
+subset, that selection gives no benefit.
+\end{enumerate}
+
+What survives is narrower than the original proposal, and we think it is still
+worth reporting: a label-free monitoring statistic that is competitive with the
+best model-free alternative, is robust to a 76-fold variation in sampling
+depth, and whose residue attribution recovers published lineage-defining
+substitutions with average precision $0.99$. That last result is a property of
+the divergence statistic rather than of the model. We also report the two
+defects, a miscalibrated alarm rule and an inert selection step, because a
+surveillance team would otherwise adopt both without examining them.
+
+% ---------------------------------------------------------------------------
+\section{Related work}
+\label{sec:related}
+
+\subsection{Mixtures of position-specific profiles}
+
+The model underlying \paLDA\ is not new, and we do not present it as such.
+\citet{pritchard2000} introduced a Bayesian finite mixture in which each
+individual is assigned to one of $K$ unobserved populations, and each
+population carries an independent allele distribution at every locus. Replacing
+alleles by residues and loci by alignment columns, their no-admixture model is
+the model fitted here. The two differences are minor and both are anticipated
+in that paper: a Dirichlet prior is placed on the mixing weights rather than
+fixing them at $1/K$, which their appendix proposes explicitly, and the
+sequences are haploid, so each column contributes one draw rather than two.
+
+The same structure appears in the topic-model literature as the mixture of
+unigrams, which \citet[\S4.2]{blei2003} define as the one-topic-per-document
+restriction of latent Dirichlet allocation and use as the baseline that LDA
+improves upon. The same construction is standard for short texts
+\citep{yin2014} and for microbial community composition \citep{holmes2012}.
+
+For aligned sequences of fixed length, the position-indexed formulation used
+here and the flat-vocabulary formulation used in the topic-model literature are
+the same model. To see this, write a flat profile over (position, residue)
+pairs as $\beta_k(p,a)$, normalised so that $\sum_{p,a}\beta_k(p,a) = 1$, and
+factor it into a weight for each position and a distribution over residues
+within that position,
+\begin{equation}
+\beta_k(p,a) = c_{k,p}\,\theta_{k,p,a},
+\qquad
+c_{k,p} = \sum_{a}\beta_k(p,a),
+\qquad
+\sum_{a}\theta_{k,p,a} = 1 .
+\label{eq:factor}
+\end{equation}
+The likelihood of a sequence under the flat profile is
+$\prod_{p}\beta_k(p,s_p) = \bigl(\prod_p c_{k,p}\bigr)\prod_p
+\theta_{k,p,s_p}$. The factor $\prod_p c_{k,p}$ does not depend on the
+sequence, because every sequence contributes exactly one token at each column,
+so it multiplies every sequence's likelihood under profile $k$ by the same
+constant and is absorbed into the mixing weight.
+
+The priors match as well. If $\beta_k \sim \Dir(\eta \mathbf{1}_{PA})$, the
+aggregation property of the Dirichlet distribution says that summing the
+coordinates of a Dirichlet vector within disjoint groups gives a Dirichlet
+vector whose parameters are the group sums. Grouping the $PA$ coordinates by
+position, each group holds $A$ coordinates with parameter $\eta$, so
+$c_{k,\cdot} \sim \Dir(\eta A \mathbf{1}_P)$. The same property also gives that
+the normalised within-group vectors are Dirichlet and independent of the group
+totals, so $\theta_{k,p,\cdot} \sim \Dir(\eta \mathbf{1}_A)$ independently
+across $p$. This is exactly the prior used here. Indexing emissions by position
+is therefore a reparameterisation, not a different model.
+
+This also answers the usual objection to bag-of-words representations of
+ordered data. Exchangeability loses nothing here, because the multiset of
+(position, residue) pairs determines the sequence.
+
+Inference is the collapsed Gibbs sampler of \citet{griffiths2004}, specialised
+to one latent label per document. Two cautions from that literature apply
+directly and we follow both. Posterior quantities indexed by component label
+may be aggregated across sampler sweeps only when the labels do not permute,
+and the number of components recovered by such a mixture need not correspond to
+a biologically meaningful count.
+
+\subsection{Profiles, motifs and the tasks they solve}
+
+Position-specific profiles have a long history in sequence analysis, but the
+established tools address different tasks and are not competitors here. MEME
+fits a two-component mixture by expectation-maximisation to discover an unknown
+motif of unknown location in a set of unaligned sequences \citep{bailey1994}.
+Profile hidden Markov models represent a family's position-specific preferences
+together with insertion and deletion states, and are used to align sequences
+and to score membership against a curated family model \citep{eddy1998}. Both
+assume the signal of interest is local and has to be located. In surveillance
+of a reference-mapped viral protein the coordinates are fixed and known, the
+whole protein is the object of interest, and the question is temporal rather
+than positional.
+
+\subsection{Topic models of nucleotide and viral sequence variation}
+
+Two studies are close enough to need a detailed comparison.
+
+\citet{wang2024} apply LDA to nucleotide sequences under three representations,
+recover the intron branch site and splice-site subtypes, rank driving $k$-mers
+by Kullback--Leibler divergence, and use generation likelihood to flag
+sequences that fit no recognised subtype. The terminology is close to ours, but
+the constructions differ on three points. Their model is an admixture; in their
+position-based representation the position is the document, whereas here the
+sequence is the document and the position indexes the emission simplex; and
+their analysis is static. Their use of generation likelihood to identify
+sequences that do not fit is still a clear precedent for likelihood-based
+novelty scoring on sequence data, and their KL ranking of driving features is a
+precedent for divergence-based attribution.
+
+\citet{singh2022} are the closest temporal precedent. They treat each
+SARS-CoV-2 genome as a document and each position-specific nucleotide mutation
+as a word, fit a dynamic topic model with six topics across eighteen monthly
+time slices on 75{,}084 GISAID genomes, and recover six mutational signatures
+that map onto the known variants of concern. Their analysis establishes that
+monthly topic-prevalence tracking recovers variant structure, so we do not
+claim that part of the pipeline as a contribution. Two differences matter for
+the surveillance question. Their input is a set of called mutations rather than
+the residue string, which presupposes a variant-calling step and discards the
+information that a position was observed and unchanged. And their analysis is
+retrospective by their own account, with no statistic that could have raised an
+alert at the time.
+
+\subsection{Turning change into an alert}
+
+The methods that do issue something alert-like operate on mutation frequencies.
+HaploCoV \citep{chiara2023} is the strongest comparator on clinical consensus
+genomes. It calls variants against the reference, retains alleles above $1\%$
+frequency persisting at least 15 days, clusters them agglomeratively into
+haplogroups, and ranks haplogroups with a linear score over 30 features chosen
+to separate designated from undesignated lineages. Evaluated retrospectively on
+roughly 11.5 million GISAID genomes, it prioritised $98.51\%$ of VOC/VOI/VUM
+Pango lineages, and its haplogroups were designated a mean of about 70 days
+before the corresponding WHO recognition, with 48 days for B.1.1.7. These
+results set the bar for any claim of earlier detection. Two features of that
+comparison should be stated plainly. The scoring system and its threshold were
+selected on the same full dataset used for evaluation, so the reported lead
+times are not prospective, and the score is trained to discriminate designated
+lineages, so lineage labels enter at the calibration stage.
+
+Two further methods operate on wastewater, which changes what is measured. The
+ANRS0160 study \citep{lefebvre2025} fits a mixture model with a hidden Gaussian
+random walk and break-point detection to cluster mutations by frequency
+trajectory. ICA-Var \citep{icavar2025} decomposes wastewater mutation
+frequencies into independent co-varying sources. Wastewater samples are pooled,
+so the observed frequency vector is a mixture over many infections and a
+per-sequence novelty score has no direct analogue. We compare against this
+family only descriptively.
+
+\subsection{Kernel two-sample tests and change detection}
+\label{sec:related-kernel}
+
+The surveillance question is literally a two-sample question: are this month's
+sequences drawn from the same distribution as last month's? The kernel testing
+literature therefore supplies a natural class of statistics which, as far as we
+know, has not been applied to this problem. The maximum mean discrepancy
+\citep{gretton2012} embeds each distribution as its mean element in a
+reproducing kernel Hilbert space and measures the distance between the two
+embeddings. For a characteristic kernel the embedding is injective, so
+$\MMD = 0$ if and only if the two distributions coincide. The
+Hilbert--Schmidt independence criterion measures dependence through the norm of
+a cross-covariance operator \citep{gretton2005}, and kernel statistics of this
+kind have been used for change-point analysis in time series
+\citep{harchaoui2008,li2015}.
+
+Two properties make this class relevant here. The first concerns what the
+statistic can see. Every model-free baseline in this and the surrounding
+literature compares two windows through their per-position marginal profiles. A
+lineage assembled from residues that are already circulating --- a new
+haplotype built from old parts --- can move the joint distribution over
+sequences a long way while barely moving any marginal, and a characteristic
+kernel is sensitive to the whole joint distribution, so in principle it can see
+that. The second property matters more for the application. A permutation
+$p$-value for $\MMD$ is valid by construction at any sample size, because under
+the null the window labels are exchangeable. That supplies the calibrated
+operating point the \paLDA\ alarm rule lacks. We therefore evaluate kernel
+statistics both as detectors (\S\ref{sec:res-detect}) and as a calibrated alarm
+(\S\ref{sec:res-calib}).
+
+\subsection{Explaining an alert at residue level}
+
+Attribution has been approached in each of these literatures.
+\citet{griffiths2004} tag individual words with their sampled topic;
+\citet{wang2024} rank driving $k$-mers by KL divergence between topic and
+background distributions; HaploCoV reports the defining variant set of each
+haplogroup. The first two explain a fitted component, and the third explains a
+cluster membership. What an analyst needs when an alarm fires is different
+again: not what distinguishes the fitted profiles from one another, but what
+distinguishes the sequences that triggered this alarm from the population
+immediately before it. \paLDA\ computes the second, and \S\ref{sec:res-attr}
+tests whether the model contributes anything to it.

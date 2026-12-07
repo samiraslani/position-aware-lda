@@ -1,0 +1,26 @@
+[
+    {
+        "name": "fig1_england_overview.pdf",
+        "caption": "England overview (wide, multi-panel; use figure*). (a) Retrospective ground truth: prevalence of each lineage's published defining spike substitutions per calendar month (B.1.177, Alpha, Delta, Omicron BA.1, BA.2, BA.4/5). (b) The paLDA flagged fraction, the statistic the original method alarms on, with the configured episode threshold b + delta. (c) The same fitted model read as the mean evidence shift; symlog axis, the BA.2 window reaches 178 nats. (d) Sequences per monthly window, which varies 76-fold (51 to 3894). The B.1.177 curve rises again through 2021 because its discriminating residue A222V recurs in Delta sublineages; that is a property of the marker, not a second B.1.177 wave."
+    },
+    {
+        "name": "fig8_critical_difference.pdf",
+        "caption": "Critical-difference diagram of 14 label-free detectors ranked by per-country AUC over 21 countries (Friedman test followed by Nemenyi post-hoc test, alpha = 0.05, critical difference 4.33 rank units). Detectors joined by a bar are not distinguishable. Eleven of the fourteen detectors are not distinguishable from the top-ranked one (paLDA evidence shift, K = 3)."
+    },
+    {
+        "name": "fig5_permutation_null.pdf",
+        "caption": "Permutation nulls on England with window sizes preserved exactly. (a) Global null: sequences reassigned to windows at random, 200 replicates. (b) Blocked null: dates permuted within six-month blocks, so slow change survives, 200 replicates. (c) Probability that a rule declares at least one emergence episode when no lineage is emerging, for the configured episode rule and for the MMD permutation test at alpha = 0.05 (30 replicates)."
+    },
+    {
+        "name": "fig4_sampling_invariance.pdf",
+        "caption": "Sampling-depth audit on England. (a) Flagged fraction with every window subsampled to a common depth (d = 100, 200, 400 sequences), 25 replicates. (b) AUC at fixed depth compared with native depth. (c) Rank correlations of the statistic and of the threshold with log window size at native depth."
+    },
+    {
+        "name": "fig6_attribution.pdf",
+        "caption": "Residue-attribution ablation over 60 lineage emergence events in 21 countries. The background pool, the ranking statistic (signed Jeffreys contribution) and the ground truth are identical across the three warning pools; only the pool changes: all warning-window sequences, a size-matched random subset, and the paLDA-flagged sequences. Metrics: precision at 5 and 10, recall at 20, and average precision for recovering the rising lineage's published defining substitutions."
+    },
+    {
+        "name": "fig7_timeliness.pdf",
+        "caption": "Lead time of the first qualifying alert relative to the month in which the lineage first reaches 1% prevalence, for each detector over 89 emergence events in 21 countries, at a false-alarm rate matched across detectors (10% of quiet windows). Positive values mean the alert preceded the 1% crossing."
+    }
+]

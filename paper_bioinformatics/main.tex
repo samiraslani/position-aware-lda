@@ -1,0 +1,661 @@
+\documentclass[webpdf,contemporary,large,namedate]{oup-authoring-template}
+
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{url}
+\graphicspath{{../results/figures/}}
+\newcommand{\societylogo}{}
+
+\newcommand{\paLDA}{\textsc{paLDA}}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\Dir}{\mathrm{Dir}}
+\newcommand{\Cat}{\mathrm{Cat}}
+\newcommand{\OOD}{\mathrm{OOD}}
+\newcommand{\MMD}{\mathrm{MMD}}
+\newcommand{\HSIC}{\mathrm{HSIC}}
+\newcommand{\LSE}{\operatorname*{log\,sum\,exp}}
+\newcommand{\sign}{\operatorname{sign}}
+\newcommand{\median}{\operatorname{median}}
+\newcommand{\Quant}{\mathcal{Q}}
+\newcommand{\indic}[1]{\mathbf{1}\!\left[#1\right]}
+\newcommand{\AUC}{\mathrm{AUC}}
+
+\begin{document}
+
+\journaltitle{Bioinformatics}
+\DOI{DOI added during production}
+\copyrightyear{2026}
+\pubyear{2026}
+\access{Advance Access Publication Date: Day Month Year}
+\appnotes{Original Paper}
+
+\firstpage{1}
+
+\subtitle{Sequence analysis}
+
+\title[Label-free monitoring statistics for genomic surveillance]{Label-free
+monitoring statistics for genomic surveillance: position-aware mixture models
+are not better than simpler baselines}
+
+% AUTHORS: Bioinformatics uses single-anonymised review, so real names are
+% expected. Replace the placeholders below before submission.
+\author[1,$\ast$]{First Author\ORCID{0000-0000-0000-0000}}
+\author[1]{Second Author}
+
+\address[1]{\orgdiv{Department}, \orgname{University},
+\orgaddress{\state{Province}, \country{Country}}}
+
+\corresp[$\ast$]{Corresponding author.
+\href{mailto:author@example.org}{author@example.org}}
+
+\received{Date}{0}{Year}
+\revised{Date}{0}{Year}
+\accepted{Date}{0}{Year}
+
+\abstract{
+\textbf{Motivation:} Genomic surveillance needs to know when a sequenced
+population has shifted and which residues moved, before a lineage is named.
+\paLDA\ scores sequences by their marginal evidence under a mixture of
+position-specific residue profiles fitted to the recent past, alarms on the
+fraction of low-evidence sequences, and attributes that alarm to residues.
+These steps had not been evaluated.\\
+\textbf{Results:} We compare fourteen label-free detectors on 352{,}239
+aligned SARS-CoV-2 spike sequences against 89 lineage emergence events in 21
+countries. A Friedman test rejects detector equivalence
+($p = 4\times10^{-10}$), but under a Nemenyi test eleven cannot be separated
+from the best, including a model-free profile divergence. Reading the same
+fits as an evidence shift rather than a flagged fraction raises mean $\AUC$
+from $0.72$ to $0.78$; raising $K$ from 1 to 3 gains $0.018$. The published
+alarm rule declares an emergence in $73.5\%$ of null series, and attribution
+recovers published defining substitutions with average precision $0.99$,
+though a size-matched random subset does as well.\\
+\textbf{Availability and implementation:} Code, result tables and figure
+sources are available at [AUTHORS: repository URL and archived DOI].\\
+\textbf{Contact:} \href{mailto:author@example.org}{author@example.org}\\
+\textbf{Supplementary information:} Supplementary data are available at
+\textit{Bioinformatics} online.}
+
+\keywords{genomic surveillance, variant detection, mixture models, kernel
+two-sample tests, SARS-CoV-2}
+
+\maketitle
+
+\section{Introduction}
+\label{sec:intro}
+
+A surveillance programme that sequences a respiratory pathogen continuously has
+to answer the same question every month: given the sequences that arrived, has
+the population moved away from what the recent past would have predicted, and
+if it has, which part of the genome moved? An alert that cannot answer the
+second half is hard to act on, because what the analyst does next depends on
+where the change sits.
+
+Most infrastructure built during the SARS-CoV-2 pandemic answers a neighbouring
+question: which named lineage does a sequence belong to
+\citep{rambaut2020,otoole2021,hadfield2018}? This is definitional rather than
+anticipatory, since a lineage must be recognised and named before sequences can
+be assigned to it. Unsupervised detectors that need no predefined lineages
+\citep{chiara2023,lefebvre2025,icavar2025} share a common shape: each calls
+mutations against a reference, then models the frequency trajectory of a
+mutation or group of mutations. The object monitored is a mutation frequency
+rather than a sequence. Models of sequence composition developed separately.
+Position-specific profiles and motif finders are long established
+\citep{eddy1998,bailey1994}, and topic models have been applied to sequence
+collections \citep{wang2024,singh2022}, but none of these issues an alert.
+
+\paLDA\ sits between these literatures. It is a Bayesian finite mixture of
+position-specific residue profiles fitted to aligned spike sequences, in which
+each sequence is assigned to exactly one of $K$ latent profiles. A model is
+fitted on one month of sequences and used to score the following months by
+their negative log marginal evidence, the alarm is the fraction of scores
+exceeding the reference month's own $0.99$ quantile, and the residues driving
+an alarm are identified by contrasting flagged sequences against the preceding
+background.
+
+The model itself is prior art. \citet{pritchard2000} introduced the same
+no-admixture mixture for multilocus genotypes, and in the topic-model
+literature the same structure is the mixture of unigrams that
+\citet[\S4.2]{blei2003} use as the baseline LDA improves upon. For aligned
+sequences of fixed length the position-indexed and flat-vocabulary
+formulations coincide (Supplementary Section~S1). Our contribution is the
+evaluation, which did not previously exist. We ask three questions.
+
+First, is the evidence score a good monitoring statistic? We compare it against
+thirteen alternatives on 21 countries, using a retrospective ground truth built
+from published lineage-defining substitutions. Second, is the alarm calibrated?
+We construct permutation nulls in which no lineage is emerging. Third, does the
+model contribute to the residue attribution, which uses empirical frequencies
+and lets the model in only through which sequences enter the comparison?
+
+The answers are negative or close to it in all three cases, and we report them
+because a surveillance team would otherwise adopt a miscalibrated alarm rule
+and an inert selection step without examining either.
+
+\section{Methods}
+\label{sec:methods}
+
+\subsection{Data and preprocessing}
+
+All analyses use one aligned matrix of SARS-CoV-2 spike sequences derived from
+GISAID, holding $N = 352{,}239$ sequences from 101 countries collected between
+30 December 2019 and 25 March 2024 as numeric residue codes at the 1273 spike
+alignment columns, with a collection date and a country. The matrix carries no
+lineage assignment, no phylogeny and no submission date.
+
+Most columns are invariant, so we filter by entropy. With $f_p(a)$ the
+empirical frequency of residue $a$ at column $p$ within one country, the
+retained set is $\mathcal{P} = \{p : H(p) \ge h\}$, where
+$H(p) = -\sum_{a} f_p(a)\log_2 f_p(a)$ and $h = 0.1$ bits. For England this
+keeps $P = 83$ of 1273 columns. Restricting each sequence to $\mathcal{P}$ over
+the observed alphabet $\mathcal{A}$, with $A = |\mathcal{A}|$, gives
+$s_n \in \mathcal{A}^{P}$. Sequences are partitioned into calendar-month
+windows $D_1, D_2, \dots$ with $n_t = |D_t|$, discarding windows with
+$n_t < 50$.
+
+\subsection{Model and inference}
+
+Each sequence is generated by exactly one latent profile, so despite the name
+this is not an admixture model:
+\begin{align}
+\varphi &\sim \Dir(\beta_0 \mathbf{1}_K),
+&\theta_{k,p,\cdot} &\sim \Dir(\alpha_0 \mathbf{1}_A), \label{eq:priors}\\
+z_n &\sim \Cat(\varphi),
+&s_{n,p} \mid z_n &\sim \Cat(\theta_{z_n,p,\cdot}), \label{eq:lik}
+\end{align}
+with $\alpha_0 = \beta_0 = 0.1$ throughout. The single-assignment form is
+deliberate: a spike sequence is inherited from one parental lineage, and the
+restriction gives an exactly tractable per-sequence marginal likelihood.
+
+Integrating out $\varphi$ and $\theta$ by conjugacy leaves a collapsed Gibbs
+sampler over assignments. With $N_k^{\neg n}$ and $N_{k,p,a}^{\neg n}$ the
+counts excluding sequence $n$,
+\begin{equation}
+\Pr\!\left(z_n = k \mid z_{\neg n}, s\right)
+\propto
+\bigl(\beta_0 + N_k^{\neg n}\bigr)
+\prod_{p=1}^{P}
+\frac{\alpha_0 + N^{\neg n}_{k,p,s_{n,p}}}{A\alpha_0 + N_k^{\neg n}} .
+\label{eq:gibbs}
+\end{equation}
+Every sequence in profile $k$ contributes exactly one residue to every
+position, so $\sum_a N_{k,p,a} = N_k$ for all $p$ and the denominator is the
+same at every column. The conditional is therefore exact rather than an
+approximation. Sampling is at temperature $T = 1$, so the chain targets the
+posterior. Posterior means of $\theta$ and $\varphi$ are collected after
+burn-in; because a finite mixture posterior is invariant to the $K!$
+relabellings, these are meaningful only if labels do not permute, which we
+verify (Supplementary Section~S2).
+
+\subsection{Monitoring statistics}
+
+For each reference window $r$ the model is refit on $D_r$ alone, so the
+reference is rolling. The marginal log evidence and the out-of-distribution
+score are
+\begin{equation}
+\ell(s) = \LSE_{k}\Bigl[\log\hat\varphi_k + \sum_{p=1}^{P}
+  \log\hat\theta_{k,p,s_p}\Bigr],
+\quad
+\OOD(s) = -\ell(s),
+\label{eq:ood}
+\end{equation}
+and the novelty threshold $\tau_r$ is the $q = 0.99$ quantile of the reference
+window's own scores under its own model. Three summaries of the same fit are
+compared at horizon $h \in \{1,2\}$: the flagged fraction
+$F^{(h)}_{r} = n_{r+h}^{-1}\sum_{s \in D_{r+h}}\indic{\OOD^{(r)}(s) > \tau_r}$,
+which is the method's statistic; the mean evidence
+$M^{(h)}_{r} = n_{r+h}^{-1}\sum_{s \in D_{r+h}} \OOD^{(r)}(s)$; and the
+evidence shift $\Delta^{(h)}_{r} = M^{(h)}_{r} - n_r^{-1}\sum_{s \in D_r}
+\OOD^{(r)}(s)$.
+
+The flagged fraction reduces the score distribution to a count above one
+quantile. We include the other two to separate the possibility that the
+evidence score is uninformative from the possibility that the flagged fraction
+discards information the score carries. Each is computed at $K = 3$ and
+$K = 1$, so comparing $\Delta^{(h)}$ across $K$ isolates the mixture's
+contribution with the summary held fixed.
+
+\subsection{Kernel two-sample statistics and baselines}
+
+Let $\phi(s) \in \{0,1\}^{PA}$ be the one-hot embedding, so the normalised
+Hamming distance is $d_H(x,y) = 1 - \langle\phi(x),\phi(y)\rangle / P$. We
+estimate the squared maximum mean discrepancy \citep{gretton2012} with the
+standard unbiased U-statistic under two kernels. The Gaussian kernel
+$k(x,y) = \exp(-\gamma\, d_H(x,y)^2)$ is characteristic, so it is sensitive to
+the full joint distribution over sequences. The matching kernel
+$k(x,y) = 1 - d_H(x,y)$ is linear in $\phi$, and its MMD is exactly
+\begin{equation}
+\MMD^2_{\mathrm{match}}
+ = \frac{1}{P}\sum_{p=1}^{P}\sum_{a\in\mathcal{A}}
+   \bigl(\pi_r(a\mid p) - \pi_t(a\mid p)\bigr)^2 ,
+\label{eq:mmd-linear}
+\end{equation}
+the squared $L_2$ distance between the two positional profiles
+(Supplementary Section~S3; verified numerically to $6\times10^{-8}$). It is
+included as an anchor, because the gap between it and the Gaussian-kernel MMD
+is the part of the signal living in the joint distribution rather than the
+marginals. Bandwidth is set by the median heuristic, either per window pair
+(\code{mmd\_rbf}) or once per country (\code{mmd\_rbf\_fixed}). We also compute
+HSIC \citep{gretton2005} against a binary window label; because the label
+kernel has rank one this reparameterises MMD rather than testing something
+new, which we confirm empirically. Both windows are subsampled to at most 500
+sequences, which bounds the $O(n^2)$ cost and keeps the estimator's variance
+from tracking sequencing effort.
+
+Under the null that two windows are draws from one distribution the labels are
+exchangeable, so a permutation $p$-value is valid at any sample size:
+$\hat p = (1 + \#\{b : \widehat{\MMD}^2_{u,(b)} \ge
+\widehat{\MMD}^2_{u,\mathrm{obs}}\})/(1 + B)$ with $B = 199$. The detector
+\code{mmd\_perm} reports $-\log_{10}\hat p$.
+
+Four model-free baselines compare the windows through Dirichlet-smoothed
+($\alpha_s = 0.5$) positional profiles $\pi_r, \pi_t$: profile symmetric KL,
+profile Hellinger, the fraction of target sequences carrying a (position,
+residue) pair unseen in the reference, and a Hamming detector that applies the
+same quantile-and-count construction as the flagged fraction to mean Hamming
+distance. Fourteen detectors are compared in total.
+
+\subsection{Alarm rules}
+
+The configured rule is the one the pipeline implements. The baseline is the
+median over the first $W = 6$ target windows, a window is elevated when
+$F_t > b + \delta$ with $\delta = 0.01$, and an episode is a maximal run of at
+least $m = 2$ consecutive elevated windows. A run cannot be recognised until
+its last window closes, so lead times are measured from that date. The
+baseline $b$ is re-estimated from each series' own first windows, so the rule
+has no fixed operating point. The permutation rule instead flags window $t$
+when $\hat p_t \le \alpha$, with the same run requirement.
+
+\subsection{Residue attribution}
+
+With Dirichlet-smoothed per-position frequencies $\hat p_{\mathrm{pre}}$ and
+$\hat p_{\mathrm{warn}}$ over a background and a warning pool, and
+$L(p,a) = \log(\hat p_{\mathrm{pre}}/\hat p_{\mathrm{warn}})$, pairs are ranked
+by the signed Jeffreys contribution
+\begin{equation}
+\mathrm{sJ}(p,a) = \sign\bigl(\hat p_{\mathrm{pre}} - \hat p_{\mathrm{warn}}\bigr)
+ \bigl(\hat p_{\mathrm{pre}} - \hat p_{\mathrm{warn}}\bigr) L(p,a),
+\label{eq:sj}
+\end{equation}
+with a pair called emerging when $\mathrm{sJ} < 0$. The symmetric form is
+necessary. The forward contribution $\hat p_{\mathrm{pre}} L(p,a)$ carries
+$\hat p_{\mathrm{pre}}$ as a factor, so a residue absent before an episode and
+dominant during it contributes almost nothing and ranking by it is
+structurally blind to exactly the residues of interest.
+
+Equation~\eqref{eq:sj} involves neither $\hat\theta$ nor $\hat\varphi$, so the
+model enters only by choosing the warning pool. We test that directly against
+three pools with the background, statistic and ground truth held fixed: the
+\paLDA-flagged sequences $\mathcal{W}_{\mathrm{flag}}$, all episode-window
+sequences $\mathcal{W}_{\mathrm{all}}$, and a size-matched uniform random
+subset $\mathcal{W}_{\mathrm{rand}}$. The random pool is the control that
+decides the question, since the flagged pool is small and without it any
+advantage could come from size rather than from model selection.
+
+\subsection{Ground truth and evaluation}
+
+The matrix carries no lineage assignment, so detection cannot be scored without
+an external definition of emergence. Let $T_L$ be the published
+lineage-defining spike changes of lineage $L$ as (position, residue) pairs,
+with deletions encoded as the gap symbol. A raw, unfiltered sequence is
+assigned to $L$ when it carries at least $\rho = 0.8$ of them, giving the
+prevalence $\pi_L(t)$ in window $t$. Signatures are applied to all 1273
+columns, so the ground truth does not depend on the entropy filter the models
+see, and they are never shown to any detector. With
+$t_L^{(c)} = \min\{t : \pi_L(t) \ge c\}$, the growth interval is
+$G_L = [t_L^{(0.01)}, t_L^{(0.50)}]$ and $L$ is usable only when both crossings
+exist. Windows inside any $G_L$ are growth, windows within one month either
+side are excluded as a buffer, and the rest are quiet.
+
+Discrimination is the Mann--Whitney $\AUC$ separating growth from quiet
+windows, with a percentile interval from resampling the two classes
+independently. Timeliness is assessed at a matched operating point: each
+detector's threshold is the $0.90$ quantile of its own statistic on quiet
+windows, so none is given a looser setting than another. Detectors see
+identical windows, so we use the standard procedure for comparing many methods
+over many datasets \citep{demsar2006}: a Friedman test on per-country ranks,
+and only if it rejects, the Nemenyi post-hoc test with critical difference
+$\mathrm{CD} = q_\alpha \sqrt{k(k+1)/(6N)}$. Ranks also handle the fact that
+$\AUC$ is not commensurable across countries while the within-country ordering
+of detectors is.
+
+\subsection{Implementation and a windowing correction}
+
+The reference sampler cannot deliver the several thousand fits these
+experiments require. A vectorised sampler, bit-identical to the reference under
+a common seed, and a \code{numba} kernel about $120\times$ faster were verified
+before use (Supplementary Section~S2).
+
+The original implementation built windows with month-end edges, so each window
+held almost entirely the following month's sequences while carrying the earlier
+month's label, putting every reported date about one month later than its
+label. This is corrected to period-start edges throughout, and
+\S\ref{sec:res-calib} reports what the correction does to the published
+episode count.
+
+\section{Results}
+\label{sec:results}
+
+\subsection{Scope and ground truth}
+
+Twenty-eight countries were attempted and 21 retained; seven were excluded for
+too few windows or too few usable events to support an $\AUC$. For England,
+29{,}204 sequences give 45 monthly windows holding between 51 and 3894
+sequences each. Across the 21 countries the evaluation rests on 89 lineage
+emergence events.
+
+The ground truth reconstructs the England wave order correctly
+(Fig.~\ref{fig:overview}a). One lineage cannot be scored: Omicron BA.1 is
+effectively absent from this sample, occurring at about $1\%$ in the December
+2021 window ($n = 2235$) where in reality it exceeded half of England's
+sequences, peaking at $8.5\%$ and never reaching $50\%$. The signature
+definitions are correct, since the Omicron residues appear as published once
+BA.2 arrives, so this is a property of the sample. No claim about BA.1
+detection can be supported by these data.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig1_england_overview.pdf}
+\caption{England overview. (a) Retrospective ground truth. (b) The flagged
+fraction, the statistic the method alarms on, with the episode threshold
+$b+\delta$. (c) The same fitted model read as the evidence shift; note the
+symlog axis, as the BA.2 window reaches 178 nats. (d) Sampling depth varies
+76-fold. The B.1.177 curve rises again through 2021 because its discriminating
+residue A222V recurs in Delta sublineages, which is a property of the marker
+rather than a second wave.}
+\label{fig:overview}
+\end{figure*}
+
+\subsection{No detector is clearly best}
+\label{sec:res-detect}
+
+A Friedman test on per-country ranks rejects the global null that the fourteen
+detectors are equivalent ($\chi^2 = 71.6$, $\mathrm{df} = 13$,
+$p = 4.1\times10^{-10}$). The Nemenyi critical difference at $\alpha = 0.05$ is
+$4.33$ rank units, and the gap between the best detector and the twelfth is
+smaller than that, so eleven of the fourteen cannot be distinguished from the
+best (Table~\ref{tab:main}, Supplementary Fig.~S1). Only the fixed-bandwidth
+MMD, the novel-residue fraction and the MMD permutation test are separated from
+the leader.
+
+\begin{table}[t]
+\caption{Detector comparison over 21 countries, ordered by mean rank.
+$\Delta\AUC$ is the paired difference against the best \paLDA\ reading; with
+thirteen comparisons the Bonferroni threshold is $p < 0.0038$. ``Dist.'' is the
+Nemenyi verdict against the top-ranked detector, which is the comparison that
+controls the family-wise error rate.}
+\label{tab:main}
+\centering\footnotesize
+\begin{tabular}{lrrrc}
+\toprule
+Detector & Rank & AUC & $\Delta\AUC$ & Dist. \\
+\midrule
+paLDA evidence shift $K{=}3$ & 4.12 & \textbf{0.778} & --- & no \\
+Profile symmetric KL & 4.74 & 0.749 & 0.029 & no \\
+paLDA evidence shift $K{=}1$ & 5.17 & 0.760 & 0.018 & no \\
+paLDA mean evidence $K{=}3$ & 6.55 & 0.732 & 0.046 & no \\
+paLDA flagged fraction $K{=}3$ & 7.14 & 0.723 & 0.055 & no \\
+MMD, matching kernel & 7.43 & 0.706 & 0.072 & no \\
+paLDA flagged fraction $K{=}1$ & 7.60 & 0.712 & 0.066 & no \\
+Profile Hellinger & 7.62 & 0.695 & 0.083 & no \\
+MMD, Gaussian (median heur.) & 7.76 & 0.700 & 0.078 & no \\
+Hamming distance & 7.98 & 0.713 & 0.065 & no \\
+HSIC vs window label & 8.29 & 0.691 & 0.087 & no \\
+\midrule
+MMD, Gaussian (fixed bw) & 8.76 & 0.683 & 0.095 & yes \\
+Novel residue fraction & 8.95 & 0.633 & 0.145 & yes \\
+MMD permutation test & 12.90 & 0.520 & 0.258 & yes \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Pairwise tests against a chosen reference suggest sharper conclusions than the
+data support. Taken individually, the \paLDA\ evidence shift appears to beat
+Hamming distance ($\Delta\AUC = 0.065$, $p = 0.006$), HSIC ($0.087$,
+$p = 0.001$) and the Gaussian MMD ($0.078$, $p = 0.006$). None survives the
+Nemenyi comparison, and the reference itself was chosen after seeing the
+results. What can be claimed is a floor rather than a ranking: the \paLDA\
+evidence shift attains mean $\AUC$ $0.778$ and the best mean rank, while a
+profile symmetric KL that uses no model, no fitting and no latent variables
+attains $0.749$ and ranks second.
+
+\subsection{The summary statistic matters more than the model}
+
+Three readings of the same fitted models differ substantially. The flagged
+fraction ranks 7.14 with mean $\AUC$ $0.723$, the mean evidence ranks 6.55 with
+$0.732$, and the evidence shift ranks 4.12 with $0.778$. The paired difference
+between the flagged fraction and the evidence shift is $0.055$
+$[0.017, 0.091]$, with the evidence shift better in 17 of 21 countries.
+Replacing one by the other costs nothing, because it is the same fit summarised
+differently.
+
+The mixture contributes much less. With the summary held fixed, $K = 3$ beats
+$K = 1$ by $\Delta\AUC = 0.018$ $[0.002, 0.036]$, $p = 0.040$, which is above
+the Bonferroni threshold of $0.0038$ and not separable under Nemenyi. The
+position-aware mixture structure, the model's distinguishing feature, is not
+doing much of the detection work on this task.
+
+\subsection{Kernels add timeliness, not discrimination}
+
+The Gaussian-kernel MMD attains mean $\AUC$ $0.700$ against $0.706$ for the
+matching-kernel MMD, which by \eqref{eq:mmd-linear} is a marginal statistic.
+The difference is $0.006$ and runs in the wrong direction, so the hypothesis
+that a characteristic kernel would see joint structure the marginals miss is
+not supported for discrimination.
+
+Timeliness behaves differently. At a matched $10\%$ false-alarm rate the
+Gaussian MMD has the highest detection rate of any detector, $0.81$ of 89
+events, a median lead of $0$ days against the lineage's $1\%$ crossing, and
+$41.7\%$ of detections falling before it; HSIC is almost identical at $0.74$,
+$0$ days and $40.9\%$, consistent with the two statistics agreeing at Pearson
+$r = 0.999$. The \paLDA\ flagged fraction gives $0.75$, $-31$ days and
+$23.9\%$. We report this as a promising direction rather than a result: the
+ranking difference is inside the critical difference and the comparison was not
+pre-registered.
+
+\subsection{A valid test is not the same as a useful alarm}
+\label{sec:res-calib}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{fig5_permutation_null.pdf}
+\caption{Permutation nulls with window sizes preserved exactly. (a) Sequences
+reassigned to windows at random, 200 replicates. (b) Dates permuted within
+six-month blocks, so slow change survives. (c) Probability that a rule declares
+at least one episode when no lineage is emerging, for the configured rule and
+for the MMD permutation test at $\alpha = 0.05$ (30 replicates).}
+\label{fig:null}
+\end{figure}
+
+The configured episode rule is badly miscalibrated. Under a null in which
+sequences are assigned to windows at random it declares at least one emergence
+episode in $73.5\%$ of series, and under within-block permutation it does so in
+every one, averaging $4.75$ episodes per series (Fig.~\ref{fig:null}). The
+mechanism is the baseline: on a null series $b$ sits at the typical level of a
+quiet window, $0.036$ on average against $0.187$ on the observed series, and a
+fixed increment of $\delta = 0.01$ above a baseline that low is exceeded by
+ordinary fluctuation. The statistic is not at fault, since the observed maximum
+of $0.984$ exceeds all 200 null maxima under both nulls ($p < 0.005$).
+
+The same fragility appears without simulation. Correcting the window alignment
+and rerunning the pipeline unchanged in every other respect takes England from
+three declared episodes to two. The survivors are Alpha (peak $0.654$) and BA.2
+(peak $0.984$); the loss is the B.1.177-era episode of autumn 2020.
+Realignment moves the baseline from $0.1485$ to $0.1869$, and the August 2020
+window then scores $0.19626$ against a threshold of $0.19691$, with 21 of its
+107 sequences flagged where 22 were needed. One sequence in 107 decides whether
+England has two emergence episodes or three.
+
+Calibration is achievable. Under the global null the MMD permutation test has a
+realised per-window false-alarm rate of $0.041$ $[0.000, 0.099]$ against a
+nominal $0.05$, and declares a spurious episode in $10\%$ of null series rather
+than $73.5\%$. The failure is a property of that particular rule, not of the
+problem.
+
+Calibration is not sufficient, though. On the real series the same test at
+$\alpha = 0.05$ flags 40 of 43 windows, including $95.7\%$ of windows the
+ground truth calls quiet. This is not a failure of the test but evidence that
+the null being tested, that consecutive months are draws from one distribution,
+is false almost everywhere: an evolving pathogen population changes measurably
+every month, and with 500 sequences per window the test has ample power to see
+it. What a surveillance programme needs is not whether the distribution changed
+but whether it changed enough to act on, which is a question of effect size.
+This argues for magnitude statistics carrying a tunable operating point, with
+permutation used to calibrate that threshold rather than to emit a $p$-value
+alarm, and it explains why the permutation test ranks worst despite being the
+only exactly valid detector of the fourteen.
+
+\subsection{The alarm is not an artefact of sampling depth}
+
+Window sizes span 51 to 3894 sequences and the threshold is a quantile of the
+reference window's own scores, so a statistic that merely tracked how many
+sequences arrived would reproduce the episode structure without detecting
+anything. It does not. At native depth the statistic's rank correlation with
+$\log n$ is $-0.082$ for the target window and the threshold's is $-0.062$.
+Equalising every window to a common depth preserves the episode structure and
+leaves $\AUC$ at $0.72$, $0.74$ and $0.75$ for $d = 100, 200, 400$ against
+$0.81$ at native depth (Supplementary Fig.~S2), far from the $0.5$ a pure depth
+artefact would give. Equalisation also drops windows that cannot supply $d$
+sequences, taking the count from 43 to 34, 30 and 20, which is consistent with
+the residual gap.
+
+\subsection{Attribution works, but not because of the model}
+
+\begin{table}[t]
+\caption{Recovery of the rising lineage's published substitutions, 60 events in
+21 countries. Background, ranking statistic and ground truth are identical
+across pools; only the pool changes.}
+\label{tab:attr}
+\centering\footnotesize
+\begin{tabular}{lrrrr}
+\toprule
+Warning pool & P@5 & P@10 & R@20 & AP \\
+\midrule
+$\mathcal{W}_{\mathrm{all}}$ (no model) & \textbf{0.810} & \textbf{0.687} & \textbf{0.963} & \textbf{0.986} \\
+$\mathcal{W}_{\mathrm{rand}}$ (size-matched) & 0.795 & 0.687 & 0.960 & 0.958 \\
+$\mathcal{W}_{\mathrm{flag}}$ (the method) & 0.757 & 0.662 & 0.865 & 0.897 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Ranking position-residue pairs by \eqref{eq:sj} recovers the published
+lineage-defining substitutions of whichever lineage was in fact rising, with
+average precision $0.986$ and recall@20 $0.963$, using no labels of any kind
+(Table~\ref{tab:attr}). On the England Alpha episode the nine highest-ranked
+rising residues are N501Y, P681H, S982A, D1118H, A570D, T716I, $\Delta$144 and
+$\Delta$69/70, every one an Alpha-defining change, with no false positive
+before rank 10. The largest contribution is N501Y, rising from frequency
+$0.0007$ in the background window to $0.906$ among the episode's sequences.
+
+The model contributes nothing to this. Restricting the warning pool to
+\paLDA-flagged sequences is slightly worse than using all of them
+($\Delta$P@10 $= -0.025$, $p = 0.075$) and indistinguishable from a
+size-matched random subset ($-0.025$, $p = 0.067$). The flagged pool is
+smaller, and that is the whole of its effect.
+
+Alpha's published $\Delta$Y144 is carried at column 145 in this alignment,
+since where an aligner places a gap within a run of deleted positions is a
+convention rather than a biological coordinate, so deletion targets are matched
+within $\pm 1$ column. The tolerance is applied identically to all three pools,
+raising every absolute figure and changing no comparison.
+
+\subsection{Timeliness}
+
+No detector reliably alarms before a lineage reaches $1\%$ prevalence
+(Supplementary Fig.~S3). The best, the Gaussian MMD, has a median lead of
+exactly zero and is early on $41.7\%$ of events; the \paLDA\ flagged fraction
+has a median lead of $-31$ days and is early on $23.9\%$. Against HaploCoV's
+reported mean of roughly 70 days before WHO recognition on 11.5 million
+clinical genomes \citep{chiara2023}, no claim of earlier detection is available
+from these data and we make none. The Alpha alert could not have issued before
+31 January 2021, by which time the lineage had already been designated.
+
+\section{Discussion}
+
+The claim this evidence supports is narrower than the one the method was built
+to make. Scoring aligned spike sequences by their marginal evidence under a
+rolling mixture of position-specific profiles gives a label-free monitoring
+statistic that discriminates lineage growth from quiet periods with mean $\AUC$
+$0.78$ across 21 countries, cannot be separated from ten other detectors
+including several that use no model, and is robust to a 76-fold variation in
+sampling depth. Contrasting an episode window against the preceding background
+recovers the rising lineage's published defining substitutions with average
+precision $0.99$ without labels. Neither the latent mixture nor the
+flagged-sequence selection is necessary for either result.
+
+Two findings would change what a surveillance team does. A decision procedure
+that declares an emergence in $73.5\%$ of series where nothing is happening is
+not a borderline case, and the mechanism is general: any threshold
+re-estimated from each series' own first windows adapts to whatever level that
+series sits at. A rule whose output can turn on one sequence in 107 is
+reporting noise at the resolution that matters. Separately, the flagged-only
+pool is the single point at which the fitted model touches attribution, and a
+size-matched random subset does as well; without that control its performance
+would have been read as evidence for the model when it is evidence for the
+divergence statistic. The same control is worth running wherever a selection
+step sits between a model and a downstream readout.
+
+The permutation test is the most interesting negative result. It is the only
+exactly valid procedure among the fourteen and it removes the calibration
+defect, yet it is the worst detector, because over a month of a continuously
+evolving pathogen the distribution always changes and a test of whether it
+changed is saturated. Validity is not the property a surveillance alarm needs;
+a tunable operating point on a magnitude is. The permutation machinery belongs
+one level down, calibrating that threshold rather than emitting the alarm.
+
+We therefore recommend replacing the episode rule with an operating point set
+from a permutation null on the magnitude statistic and reporting the realised
+false-alarm rate; reporting the evidence shift rather than the flagged
+fraction, which is the same fit and a better summary; justifying $K>1$ on a
+task where it matters or dropping it; and presenting attribution as a property
+of the divergence rather than of the model.
+
+Several limitations bound these conclusions. The ground truth is retrospective
+and derived from published signatures rather than deposited Pango assignments,
+so it measures when defining residues became common in this sample rather than
+when an agency designated a lineage. The dataset has collection dates but no
+submission dates, so a genuine real-time replay is not possible with these
+files and remains the experiment that would most strengthen any surveillance
+claim. Omicron BA.1 is not scorable here at all, windows are monthly and no
+other length was tried, and kernel statistics are capped at 500 sequences per
+window, which bounds their power. Finally, 21 countries is enough to separate
+weak detectors from strong ones and not enough to rank the strong ones against
+each other, which is the message of the critical-difference analysis rather
+than a caveat to it.
+
+\section{Conclusion}
+
+On 21 countries and 89 emergence events, a mixture of position-specific residue
+profiles does not detect emerging SARS-CoV-2 lineages earlier or more reliably
+than simpler alternatives, and the interpretability it offers is supplied by a
+divergence over residue frequencies that needs no model. The method's alarm
+rule declares emergences in three-quarters of series where nothing is
+happening, and one of its three published England episodes does not survive a
+one-month correction to how windows are cut. A label-free magnitude statistic
+on arriving sequences and residue-level attribution specific to an alarm both
+hold up well enough to build on, provided they are built on a decision rule
+with a stated operating point.
+
+\section*{Acknowledgements}
+The authors thank the laboratories that generated and shared the sequences
+deposited in GISAID. Large language model tools were used to help draft this
+manuscript; the authors checked all text, numbers and references and take full
+responsibility for the content.
+
+\section*{Funding}
+[AUTHORS: funding statement, or ``This work received no specific funding.'']
+
+\section*{Conflict of interest}
+None declared.
+
+\section*{Data availability}
+The sequence matrix is derived from GISAID and is subject to its terms of
+access, so it cannot be redistributed by the authors. All analysis code, the
+lineage signature definitions, the per-country result tables and the
+figure-generation code are available at [AUTHORS: repository URL and archived
+DOI].
+
+\bibliographystyle{oup-abbrvnat}
+\bibliography{refs}
+
+\end{document}

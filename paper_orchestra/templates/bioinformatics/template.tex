@@ -1,0 +1,126 @@
+\documentclass[webpdf,contemporary,large,namedate]{oup-authoring-template}
+% Bioinformatics (Oxford University Press), Original Paper.
+% Class: OUP authoring template (CTAN: oup-authoring-template).
+% Options: namedate = author-year citations (natbib, round brackets);
+%          sections are numbered, as in Bioinformatics.
+% Do not add \usepackage{natbib}: the class loads it.
+
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{url}
+\graphicspath{{figures/}}
+\newcommand{\societylogo}{}
+
+%%%%%%%%% MACROS - add paper-specific macros here %%%%%%%%%
+\newcommand{\paLDA}{\textsc{paLDA}}
+%%%%%%%%% MACROS %%%%%%%%%
+
+\begin{document}
+
+\journaltitle{Bioinformatics}
+\DOI{DOI added during production}
+\copyrightyear{2026}
+\pubyear{2026}
+\access{Advance Access Publication Date: Day Month Year}
+\appnotes{Original Paper}
+
+\firstpage{1}
+
+\subtitle{Sequence analysis}
+
+%%%%%%%%% TITLE - PLEASE UPDATE TITLE HERE %%%%%%%%%
+\title[Short Title]{Article Title}
+%%%%%%%%% TITLE %%%%%%%%%
+
+% Bioinformatics uses single-anonymised review: real author names are shown.
+% AUTHORS: replace the placeholders below before submission.
+\author[1,$\ast$]{First Author\ORCID{0000-0000-0000-0000}}
+\author[1]{Second Author}
+
+\address[1]{\orgdiv{Department}, \orgname{University}, \orgaddress{\state{Province}, \country{Country}}}
+
+\corresp[$\ast$]{Corresponding author. \href{mailto:author@example.org}{author@example.org}}
+
+\received{Date}{0}{Year}
+\revised{Date}{0}{Year}
+\accepted{Date}{0}{Year}
+
+%%%%%%%%% ABSTRACT %%%%%%%%%
+% Structured abstract, at most about 150 words in total, no citations, no equations.
+\abstract{
+\textbf{Motivation:} Abstract motivation here.\\
+\textbf{Results:} Abstract results here.\\
+\textbf{Availability and implementation:} Availability here.\\
+\textbf{Contact:} \href{mailto:author@example.org}{author@example.org}\\
+\textbf{Supplementary information:} Supplementary data are available at \textit{Bioinformatics} online.}
+%%%%%%%%% ABSTRACT %%%%%%%%%
+
+\keywords{keyword1, keyword2, keyword3, keyword4}
+
+\maketitle
+
+\section{Introduction}
+\label{sec:intro}
+%%%%%%%%% INTRODUCTION %%%%%%%%%
+Introduction here.
+%%%%%%%%% INTRODUCTION %%%%%%%%%
+
+\section{Related Work}
+\label{sec:related_work}
+%%%%%%%%% RELATED WORK %%%%%%%%%
+Related work here.
+%%%%%%%%% RELATED WORK %%%%%%%%%
+
+\section{Methods}
+\label{sec:methods}
+%%%%%%%%% METHODS %%%%%%%%%
+Methods here.
+%%%%%%%%% METHODS %%%%%%%%%
+
+\section{Results}
+\label{sec:results}
+%%%%%%%%% RESULTS %%%%%%%%%
+Results here.
+%%%%%%%%% RESULTS %%%%%%%%%
+
+\section{Discussion}
+\label{sec:discussion}
+%%%%%%%%% DISCUSSION %%%%%%%%%
+Discussion here.
+%%%%%%%%% DISCUSSION %%%%%%%%%
+
+\section{Conclusion}
+\label{sec:conclusion}
+%%%%%%%%% CONCLUSION %%%%%%%%%
+Conclusion here.
+%%%%%%%%% CONCLUSION %%%%%%%%%
+
+%%%%%%%%% BACK MATTER - pre-filled by the authors, keep as is %%%%%%%%%
+\section*{Acknowledgements}
+The authors thank the laboratories that generated and shared the sequences
+deposited in GISAID. Large language model tools were used to help draft this
+manuscript; the authors checked all text, numbers and references and take full
+responsibility for the content.
+
+\section*{Funding}
+[AUTHORS: funding statement, or ``This work received no specific funding.'']
+
+\section*{Conflict of interest}
+None declared.
+
+\section*{Data availability}
+The sequence matrix is derived from GISAID and is subject to its terms of
+access; it cannot be redistributed by the authors. All analysis code, the
+lineage signature definitions, the per-country result tables and the
+figure-generation code are available at [AUTHORS: repository URL and archived
+DOI].
+%%%%%%%%% BACK MATTER %%%%%%%%%
+
+%%%%%%%%% REFERENCES %%%%%%%%%
+\bibliographystyle{oup-abbrvnat}
+\bibliography{references}
+%%%%%%%%% REFERENCES %%%%%%%%%
+
+\end{document}

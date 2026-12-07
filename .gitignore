@@ -1,0 +1,22 @@
+.DS_Store
+__pycache__/
+*.pyc
+*.pkl
+
+# Result tables and intermediate outputs are not tracked, but the figure PDFs
+# the manuscripts include are, so the papers compile from a fresh clone.
+results/*
+!results/figures/
+results/figures/*
+!results/figures/*.pdf
+
+# LaTeX build artifacts
+*.aux
+*.log
+*.out
+*.toc
+*.bbl
+*.blg
+*.fls
+*.fdb_latexmk
+*.synctex.gz

@@ -1,0 +1,352 @@
+\section{Results}
+\label{sec:results}
+
+\subsection{Data, ground truth and scope}
+\label{sec:res-data}
+
+Twenty-eight countries were attempted and 21 retained. Seven were excluded for
+having too few windows or too few usable lineage events to support an $\AUC$,
+and the inclusion rule and the excluded list are released with the code. For
+England, 29{,}204 sequences give 45 monthly windows with between 51 and 3894
+sequences each, and the entropy filter retains 83 of the 1273 alignment
+columns. Across the 21 countries the evaluation rests on 89 lineage emergence
+events.
+
+The ground truth reconstructs the England wave order correctly. B.1.177 crosses
+$1\%$ in July 2020 and $50\%$ in October 2020, Alpha crosses $1\%$ in November
+2020 and $50\%$ in January 2021, Delta crosses $1\%$ in April 2021 and $50\%$
+in May 2021, and BA.2 and BA.4/5 follow during 2022
+(Figure~\ref{fig:overview}a).
+
+One lineage cannot be scored in these data. Omicron BA.1 is effectively absent
+from this dataset's England sample: in the December 2021 window ($n = 2235$)
+the BA.1-defining residues occur at about $1\%$, where in reality BA.1 exceeded
+half of England's sequences that month. It peaks at $8.5\%$ here and never
+reaches $50\%$, so no growth interval exists for it and \eqref{eq:labels}
+excludes it. The signature definitions are correct, since the Omicron residues
+appear exactly as published once BA.2 arrives, so this is a property of the
+sample rather than of the method. No claim about BA.1 detection can be
+supported by these data.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=\textwidth]{../results/figures/fig1_england_overview.pdf}
+\caption{England overview. (a) Retrospective ground truth \eqref{eq:prev}.
+(b) The flagged fraction \eqref{eq:F}, the statistic the method alarms on, with
+the episode threshold $b+\delta$ of \eqref{eq:elev}. (c) The same fitted model
+read as the evidence shift \eqref{eq:D}; note the symlog axis, as the BA.2
+window reaches 178 nats. (d) Sampling depth varies 76-fold across windows. The
+B.1.177 curve rises again through 2021 because its discriminating residue
+A222V recurs in Delta sublineages, which is a property of the marker rather
+than a second B.1.177 wave.}
+\label{fig:overview}
+\end{figure}
+
+\subsection{No detector is clearly best}
+\label{sec:res-detect}
+
+Fourteen detectors were compared on the 21 countries. A Friedman test on the
+per-country ranks rejects the global null that they are equivalent
+($\chi^2 = 71.6$, $\mathrm{df} = 13$, $p = 4.1\times10^{-10}$). The Nemenyi
+critical difference at $\alpha = 0.05$ is $4.33$ rank units, and the gap in
+mean rank between the best detector and the twelfth is smaller than that, so
+eleven of the fourteen detectors cannot be distinguished from the best
+(Figure~\ref{fig:cd}, Table~\ref{tab:main}). Only the fixed-bandwidth MMD, the
+novel-residue fraction and the MMD permutation test are separated from the
+leader.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=\textwidth]{../results/figures/fig8_critical_difference.pdf}
+\caption{Critical-difference diagram over 21 countries. Detectors joined by a
+bar are not distinguishable at $\alpha = 0.05$ under the Nemenyi post-hoc test.
+The width of the leading bar is the main result of the comparison: the apparent
+ordering among eleven of the fourteen detectors is within noise at this number
+of countries.}
+\label{fig:cd}
+\end{figure}
+
+\begin{table}[htbp]\centering\small
+\caption{Detector comparison over 21 countries, ordered by mean rank.
+$\Delta\AUC$ is the paired difference against the best \paLDA\ reading, with a
+Wilcoxon signed-rank $p$; with thirteen such comparisons the Bonferroni
+threshold is $p < 0.0038$. ``Distinguishable'' is the Nemenyi verdict against
+the top-ranked detector and is the comparison that controls the family-wise
+error rate. Lead is the median of \eqref{eq:lead} at a matched $10\%$
+false-alarm rate, and ``early'' is the fraction of detections preceding the
+$1\%$ crossing.}
+\label{tab:main}
+\begin{tabular}{llrrrrrrr}
+\toprule
+Detector & Family & Rank & AUC & sd & $\Delta\AUC$ & Detect. & Lead & Early\\
+\midrule
+paLDA evidence shift $K{=}3$ & paLDA & 4.12 & \textbf{0.778} & 0.09 & --- & 0.79 & $-31$ & 0.23\\
+Profile symmetric KL & Marginal & 4.74 & 0.749 & 0.13 & 0.029 & 0.75 & $-30$ & 0.37\\
+paLDA evidence shift $K{=}1$ & paLDA & 5.17 & 0.760 & 0.10 & 0.018 & 0.79 & $-31$ & 0.27\\
+paLDA mean evidence $K{=}3$ & paLDA & 6.55 & 0.732 & 0.12 & 0.046 & 0.76 & $-45$ & 0.21\\
+paLDA flagged fraction $K{=}3$ & paLDA & 7.14 & 0.723 & 0.11 & 0.055 & 0.75 & $-31$ & 0.24\\
+MMD, matching kernel & Marginal & 7.43 & 0.706 & 0.12 & 0.072 & 0.79 & $-30$ & 0.36\\
+paLDA flagged fraction $K{=}1$ & paLDA & 7.60 & 0.712 & 0.10 & 0.066 & 0.79 & $-30$ & 0.29\\
+Profile Hellinger & Marginal & 7.62 & 0.695 & 0.13 & 0.083 & 0.67 & $-30$ & 0.37\\
+MMD, Gaussian (median heur.) & Kernel & 7.76 & 0.700 & 0.13 & 0.078 & \textbf{0.81} & \textbf{0} & \textbf{0.42}\\
+Hamming distance & Distance & 7.98 & 0.713 & 0.10 & 0.065 & 0.73 & $-59$ & 0.23\\
+HSIC vs window label & Kernel & 8.29 & 0.691 & 0.12 & 0.087 & 0.74 & \textbf{0} & 0.41\\
+\midrule
+\multicolumn{9}{l}{\itshape Distinguishable from the top-ranked detector (Nemenyi, $\alpha=0.05$):}\\
+MMD, Gaussian (fixed bw) & Kernel & 8.76 & 0.683 & 0.12 & 0.095 & 0.74 & $-31$ & 0.35\\
+Novel residue fraction & Distance & 8.95 & 0.633 & 0.14 & 0.145 & 0.46 & $-59$ & 0.17\\
+MMD permutation test & Kernel & 12.90 & 0.520 & 0.05 & 0.258 & --- & --- & ---\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Two conclusions follow, and the first matters most for how the method should be
+presented.
+
+Pairwise tests against a chosen reference suggest sharper conclusions than the
+data support. Taken individually, the \paLDA\ evidence shift appears to beat
+Hamming distance ($\Delta\AUC = 0.065$, $p = 0.006$), HSIC ($0.087$,
+$p = 0.001$) and the Gaussian MMD ($0.078$, $p = 0.006$). None of these
+survives the Nemenyi comparison, and the reference itself was chosen after
+seeing the results. We report both columns in Table~\ref{tab:main} so that the
+difference between the two procedures is visible, and we rely on the Nemenyi
+verdict.
+
+What can be claimed is a floor rather than a ranking. The \paLDA\ evidence
+shift attains mean $\AUC$ $0.778$ and the best mean rank, while a profile
+symmetric KL that uses no model, no fitting and no latent variables attains
+$0.749$ and ranks second. On this evidence \paLDA\ is competitive with the best
+model-free alternative and better than the weakest baselines, and nothing
+stronger should be asserted.
+
+\subsection{The summary statistic matters more than the model}
+\label{sec:res-statistic}
+
+Three readings of the same fitted models differ substantially. The flagged
+fraction \eqref{eq:F} that the method alarms on ranks 7.14 with mean $\AUC$
+$0.723$, the mean evidence \eqref{eq:M} ranks 6.55 with $0.732$, and the
+evidence shift \eqref{eq:D} ranks 4.12 with $0.778$. The paired difference
+between the flagged fraction and the evidence shift is $0.055$
+$[0.017, 0.091]$, with the evidence shift better in 17 of 21 countries.
+
+The reason is visible in the definitions. Thresholding at the reference
+window's $0.99$ quantile reduces the whole score distribution to a count above
+one point of it, and the loss that causes is measurable. Replacing
+\eqref{eq:F} by \eqref{eq:D} costs nothing, because it is the same fit
+summarised differently.
+
+The mixture itself contributes much less. With the summary held fixed, $K = 3$
+beats $K = 1$ by $\Delta\AUC = 0.018$ $[0.002, 0.036]$, $p = 0.040$. That is
+nominally positive, but it is neither below the Bonferroni threshold of
+$0.0038$ for the thirteen comparisons made, nor separable under Nemenyi. The
+position-aware mixture structure, which is the model's distinguishing feature,
+is not doing much of the detection work on this task.
+
+\subsection{What the kernel statistics add: timeliness, not discrimination}
+\label{sec:res-kernel}
+
+The motivation for the kernel statistics (\S\ref{sec:related-kernel}) was that
+a characteristic kernel sees the joint distribution over sequences whereas the
+profile baselines see only per-position marginals. That hypothesis is not
+supported for discrimination. The Gaussian-kernel MMD attains mean $\AUC$
+$0.700$ against $0.706$ for the matching-kernel MMD, which by
+\eqref{eq:mmd-linear} is a marginal statistic. The difference is $0.006$ and
+runs in the wrong direction, so whatever extra structure the characteristic
+kernel detects on these data does not help separate growth windows from quiet
+ones.
+
+Timeliness behaves differently. At a matched $10\%$ false-alarm rate the
+Gaussian MMD has the highest detection rate of any detector, $0.81$ of the 89
+events, a median lead of $0$ days against the lineage's $1\%$ crossing, and
+$41.7\%$ of its detections falling before that crossing. HSIC behaves almost
+identically, at $0.74$, $0$ days and $40.9\%$. The corresponding figures for
+the \paLDA\ flagged fraction are $0.75$, $-31$ days and $23.9\%$. The kernel
+statistics therefore trade a little discrimination for a gain in how early they
+fire, which is the axis a surveillance programme cares about. We report this as
+a promising direction rather than a result: the ranking difference is inside
+the critical difference, and the timeliness comparison was not pre-registered.
+
+The empirical check on HSIC confirms what \S\ref{sec:meth-kernel} predicted.
+Over 15 window pairs HSIC and MMD agree at Pearson $r = 0.999$ with a
+near-constant ratio ($0.135 \pm 0.041$), so HSIC should not be reported as a
+second piece of evidence alongside MMD.
+
+\subsection{Calibration: a valid test is not the same as a useful alarm}
+\label{sec:res-calib}
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=\textwidth]{../results/figures/fig5_permutation_null.pdf}
+\caption{Permutation nulls, window sizes preserved exactly.
+(a) Sequences reassigned to windows at random, 200 replicates. (b) Dates
+permuted within six-month blocks, so slow change survives. (c) Probability
+that a rule declares at least one episode when no lineage is emerging, for the
+configured rule and for the MMD permutation test at $\alpha = 0.05$
+(30 replicates).}
+\label{fig:null}
+\end{figure}
+
+The configured episode rule is badly miscalibrated. Under a null in which
+sequences are assigned to windows at random, it declares at least one emergence
+episode in $73.5\%$ of series. Under within-block permutation it does so in
+every one, with $4.75$ episodes per series on average
+(Figure~\ref{fig:null}).
+
+The mechanism is visible in \eqref{eq:elev}. The baseline $b$ is the median of
+the series' own first six windows, so on a null series where nothing is
+happening it sits at the typical level of a quiet window, $b = 0.036$ on
+average, against $0.187$ on the observed series. A fixed increment of
+$\delta = 0.01$ above a baseline that low is exceeded by ordinary fluctuation.
+The statistic itself is not at fault, since the observed maximum of $0.984$
+exceeds all 200 null maxima under both nulls ($p < 0.005$); the decision rule
+around it is.
+
+The same fragility shows up without any simulation. Correcting the window
+alignment described in \S\ref{sec:meth-window} and rerunning the pipeline
+unchanged in every other respect takes England from three declared episodes to
+two. The surviving two are Alpha (December 2020 to January 2021, peak $0.654$)
+and BA.2 (January to February 2022, peak $0.984$), and the lost one is the
+B.1.177-era episode of autumn 2020. Realignment moves the self-estimated
+baseline from $0.1485$ to $0.1869$, and the August 2020 window then scores
+$0.19626$ against a threshold of $0.19691$. That window holds 107 sequences, of
+which 21 were flagged where 22 were needed, so one sequence in 107 decides
+whether England has two emergence episodes or three.
+
+Calibration is achievable. The natural remedy is a rule with a stated operating
+point, which the MMD permutation test \eqref{eq:mmdperm} provides by
+construction, and it delivers. Under the global null its realised per-window
+false-alarm rate is $0.041$ $[0.000, 0.099]$ against a nominal $0.05$, and with
+the same $m = 2$ run requirement it declares a spurious episode in $10\%$ of
+null series against the configured rule's $73.5\%$ (Figure~\ref{fig:null}c).
+The calibration failure of \eqref{eq:elev} is therefore a property of that
+particular rule, not an unavoidable feature of the problem.
+
+Calibration is not sufficient, though. On the real series the same test at
+$\alpha = 0.05$ flags 40 of 43 windows, including $95.7\%$ of the windows the
+ground truth calls quiet. This is not a failure of the test. It is evidence
+that the null being tested, that consecutive months are draws from one
+distribution, is false almost everywhere. A continuously evolving pathogen
+population changes measurably every month, and with 500 sequences per window
+the test has ample power to see it. The same mechanism explains the blocked
+null, where within-block permutation leaves real turnover between blocks and
+the test's false-alarm rate rises to $0.358$: it is detecting change that is
+genuinely present.
+
+What a surveillance programme needs is not whether the distribution changed but
+whether it changed enough to act on, which is a question of effect size rather
+than of significance. This argues for magnitude statistics such as
+\eqref{eq:D} carrying a tunable operating point, with permutation used to
+calibrate that threshold rather than to supply a $p$-value alarm. It also
+explains why the permutation test is the worst-ranked detector in
+Table~\ref{tab:main} despite being the only exactly valid one among the
+fourteen.
+
+\subsection{The alarm is not an artefact of sampling depth}
+\label{sec:res-sampling}
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=0.94\textwidth]{../results/figures/fig4_sampling_invariance.pdf}
+\caption{Sampling-invariance audit on England. (a) Every window subsampled to a
+common depth, 25 replicates. (b) $\AUC$ at fixed depth. (c) Rank correlations
+at native depth.}
+\label{fig:sampling}
+\end{figure}
+
+Window sizes span 51 to 3894 sequences, the threshold \eqref{eq:tau} is a
+quantile of the reference window's own scores, and the two largest flagged
+fractions fall where the monthly count collapses. A sampling artefact was
+therefore the most serious threat to the whole approach: a statistic that
+merely tracks how many sequences arrived would reproduce the observed episode
+structure without detecting anything.
+
+It does not survive testing. At native depth the statistic's rank correlation
+with $\log n$ is $-0.082$ for the target window and the threshold's is
+$-0.062$, both negligible. Equalising every window to a common depth preserves
+the episode structure and leaves $\AUC$ at $0.72$, $0.74$ and $0.75$ for
+$d = 100, 200, 400$ against $0.81$ at native depth
+(Figure~\ref{fig:sampling}), far from the $0.5$ that a pure depth artefact
+would produce. Equalisation also drops windows that cannot supply $d$
+sequences, taking the count from 43 to 34, 30 and 20 respectively, and the
+residual gap is consistent with that reduction.
+
+\subsection{Residue attribution works, but the model does not contribute to it}
+\label{sec:res-attr}
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=\textwidth]{../results/figures/fig6_attribution.pdf}
+\caption{Attribution ablation over 60 events in 21 countries. Background,
+ranking statistic and ground truth are identical across the three warning
+pools; only the pool changes.}
+\label{fig:attr}
+\end{figure}
+
+\begin{table}[htbp]\centering\small
+\caption{Recovery of the rising lineage's published substitutions, 60 events in
+21 countries.}
+\label{tab:attr}
+\begin{tabular}{lrrrr}
+\toprule
+Warning pool & P@5 & P@10 & R@20 & Avg.\ precision \\
+\midrule
+$\mathcal{W}_{\mathrm{all}}$ --- all warning-window sequences, no model
+  & \textbf{0.810} & \textbf{0.687} & \textbf{0.963} & \textbf{0.986} \\
+$\mathcal{W}_{\mathrm{rand}}$ --- random, size-matched
+  & 0.795 & 0.687 & 0.960 & 0.958 \\
+$\mathcal{W}_{\mathrm{flag}}$ --- \paLDA-flagged (the method)
+  & 0.757 & 0.662 & 0.865 & 0.897 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The attribution readout is the strongest single result in the paper. Ranking
+position-residue pairs by the signed Jeffreys contribution \eqref{eq:sj}
+recovers the published lineage-defining substitutions of whichever lineage was
+in fact rising, with average precision $0.986$ and recall@20 $0.963$, using no
+labels of any kind (Table~\ref{tab:attr}).
+
+The England Alpha episode shows what this looks like for a single event. The
+nine highest-ranked rising residues are, in order, N501Y, P681H, S982A, D1118H,
+A570D, T716I, $\Delta$144 and $\Delta$69/70, every one of them an
+Alpha-defining change, with no false positive before rank 10. The largest
+single contribution is N501Y, which rises from frequency $0.0007$ in the
+background window to $0.906$ among the episode's sequences. Substituting those
+two frequencies into \eqref{eq:sj} gives a score of $6.45$, and the next
+contributions fall away from there, so the ranking is driven by residues that
+went from absent to dominant rather than by residues that merely shifted.
+
+The model contributes nothing to this. Restricting the warning pool to
+\paLDA-flagged sequences is slightly worse than using all of them
+($\Delta$P@10 $= -0.025$, $p = 0.075$; worse on 8 events, better on 3, tied on
+49) and is indistinguishable from a size-matched random subset ($-0.025$,
+$p = 0.067$). The flagged pool is smaller, and that is the whole of its
+effect. The attribution step should therefore be reported as a property of the
+divergence statistic applied to an episode window, not as a benefit of the
+latent-variable model.
+
+One coordinate convention affects the absolute numbers. Alpha's published
+$\Delta$Y144 is carried at column 145 in this alignment, because where an
+aligner places a gap within a run of deleted positions is a convention rather
+than a biological coordinate. Deletion targets are therefore matched within
+$\pm 1$ column. The tolerance is applied identically to all three pools, so it
+cannot favour any of them; it raises every absolute figure in
+Table~\ref{tab:attr} and changes no comparison.
+
+\subsection{Timeliness}
+\label{sec:res-time}
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=\textwidth]{../results/figures/fig7_timeliness.pdf}
+\caption{Lead time \eqref{eq:lead} of the first qualifying alert relative to
+the lineage's $1\%$ crossing, 89 events, at a false-alarm rate matched across
+detectors.}
+\label{fig:time}
+\end{figure}
+
+No detector reliably alarms before a lineage reaches $1\%$ prevalence
+(Figure~\ref{fig:time}). The best, the Gaussian MMD, has a median lead of
+exactly zero and is early on $41.7\%$ of events, while the \paLDA\ flagged
+fraction has a median lead of $-31$ days and is early on $23.9\%$. Against
+HaploCoV's reported mean of roughly 70 days before WHO recognition on 11.5
+million clinical genomes \citep{chiara2023}, no claim of earlier detection is
+available from these data, and we make none.
+
+The two episodes England retains after the windowing correction illustrate the
+limit concretely. The Alpha alert could not have issued before 31 January 2021,
+by which time the lineage had already been designated, and the other is BA.2.

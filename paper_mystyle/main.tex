@@ -1,0 +1,66 @@
+\documentclass[11pt,a4paper]{article}
+\input{preamble}
+
+\title{\vspace{-1.5cm}\textbf{Label-free monitoring statistics for genomic
+surveillance:\\ an evaluation of position-aware mixture models,\\ kernel
+two-sample tests and simpler baselines}}
+\author[ ]{}
+\date{\today}
+
+\begin{document}
+\maketitle
+\vspace{-14mm}
+
+\begin{abstract}
+\noindent
+Genomic surveillance needs to know when a sequenced population has shifted and
+which residues moved, without waiting for a lineage to be named. \paLDA\
+addresses this with a Bayesian mixture of position-specific residue profiles.
+Sequences are scored by their marginal evidence under a model fitted to the
+recent past, an alarm is raised from the fraction of low-evidence sequences,
+and the residues driving an alarm are found by contrasting flagged sequences
+against the preceding background. None of these three steps had been compared
+against alternatives, calibrated, or tested for robustness.
+
+\noindent
+We evaluate fourteen label-free detectors on 352{,}239 aligned SARS-CoV-2 spike
+sequences. The detectors are five \paLDA\ readings, four kernel two-sample
+statistics, and five marginal or distance baselines, and they are scored
+against 89 lineage emergence events in 21 countries defined from published
+lineage-defining substitutions. A Friedman test rejects the hypothesis that the
+detectors are equivalent ($p = 4\times10^{-10}$), but under the Nemenyi
+post-hoc test eleven of the fourteen cannot be separated from the best, and one
+of those eleven is a profile divergence that fits no model. Within \paLDA, the
+choice of summary statistic matters more than the model: reading the same fits
+as a mean evidence shift rather than as a flagged fraction raises mean $\AUC$
+from $0.72$ to $0.78$, while raising $K$ from 1 to 3 gains $0.018$. The
+published alarm rule declares an emergence in $73.5\%$ of permutation-null
+series in which nothing is happening, and correcting a one-month windowing
+error changes England's episode count from three to two on a margin of one
+sequence in 107. A kernel permutation test removes the calibration defect,
+giving $10\%$ spurious episodes against a nominal $5\%$ per window, but it is
+the worst of the fourteen detectors, because the null it tests --- that
+consecutive months are draws from one distribution --- is false in almost every
+window of an evolving pathogen. Permutation therefore belongs in calibrating a
+threshold on a magnitude statistic rather than in emitting a $p$-value alarm.
+Residue attribution recovers published defining substitutions with average
+precision $0.99$, but a size-matched random subset of sequences does as well as
+the model-selected one. The detector is not an artefact of a 76-fold variation
+in sampling depth.
+
+\noindent
+Code, result tables and figure sources are released with the manuscript.
+\end{abstract}
+
+\tableofcontents
+\vspace{2mm}
+
+\input{sec1_intro_related}
+\input{sec2_methods}
+\input{sec3_results}
+\input{sec4_discussion}
+
+\bibliographystyle{plainnat}
+\bibliography{refs}
+
+\end{document}

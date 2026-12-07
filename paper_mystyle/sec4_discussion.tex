@@ -1,0 +1,163 @@
+\section{Discussion}
+\label{sec:discussion}
+
+\subsection{What these results support}
+
+The claim this evidence supports is narrower than the one the method was built
+to make, so we state it in full.
+
+Scoring aligned spike sequences by their marginal evidence \eqref{eq:ood} under
+a rolling mixture of position-specific profiles yields a label-free monitoring
+statistic that discriminates lineage growth from quiet periods with mean $\AUC$
+$0.78$ across 21 countries, cannot be separated from ten other detectors
+including several that use no model at all, and is robust to a 76-fold
+variation in sampling depth. Contrasting the residue composition of an episode
+window against the preceding background recovers the rising lineage's published
+defining substitutions with average precision $0.99$ without any label input.
+Neither the latent mixture nor the flagged-sequence selection is necessary for
+either result.
+
+Three things in that statement are worth separating. The monitoring statistic
+is competitive but not distinguishably best. The attribution is excellent, and
+it is a property of the divergence applied to an episode window rather than of
+the model. The alarm rule as published is not usable.
+
+\subsection{Why the negative results are the useful part}
+
+Two findings would change what a surveillance team does.
+
+The first is the alarm rule. A decision procedure that declares an emergence in
+$73.5\%$ of series in which nothing is happening is not a borderline case, and
+the mechanism is general rather than specific to these data: any threshold
+re-estimated from each series' own first windows inherits the same problem,
+because the baseline adapts to whatever level the series happens to sit at. The
+concrete demonstration makes the point more sharply than the simulation.
+Correcting an unrelated one-month windowing error changes England's episode
+count from three to two, on a margin of a single sequence in 107. A rule whose
+output can turn on one sequence is reporting noise at the resolution that
+matters.
+
+The second is the attribution ablation. The flagged-only pool is the one point
+at which the fitted model touches the attribution step, and a size-matched
+random subset does as well. Without that control, the flagged pool's good
+performance would have been read as evidence for the model, when it is evidence
+for the divergence statistic. We would encourage the same control wherever a
+selection step sits between a model and a downstream readout.
+
+\subsection{Kernel tests: a negative result with a clear diagnosis}
+
+The kernel two-sample statistics were introduced on the hypothesis that a
+characteristic kernel would see joint structure, such as new haplotypes
+assembled from circulating residues, that per-position marginal statistics
+miss. The hypothesis is not supported. The Gaussian-kernel MMD and the
+matching-kernel MMD, the latter provably a marginal statistic by
+\eqref{eq:mmd-linear}, perform within $0.006$ $\AUC$ of each other.
+
+Two explanations are consistent with that. The joint structure that
+distinguishes an emerging lineage may already be visible in the marginals,
+which is plausible when a lineage is defined by a set of substitutions each of
+which shifts its own position's frequency. Or 500 sequences per window may be
+too few to estimate the extra structure. The two are separable with larger caps
+and we did not separate them.
+
+The more interesting outcome is the permutation test. It is the only exactly
+valid procedure among the fourteen, it removes the calibration defect, giving
+$0.041$ realised against a nominal $0.05$ and a $10\%$ rather than $73.5\%$
+chance of a spurious episode, and it is nonetheless the worst detector, because
+it answers a question nobody is asking. Over a month of a continuously evolving
+pathogen the distribution always changes, so a test of whether it changed is
+saturated and carries no information about whether to act. Validity is not the
+property a surveillance alarm needs; a tunable operating point on a magnitude
+is. The constructive reading is that the permutation machinery belongs one
+level down, calibrating the threshold on a magnitude statistic rather than
+emitting the alarm. We think this generalises beyond this dataset, and it is an
+argument against reaching for a hypothesis test as the alarm mechanism in
+change detection on evolving populations.
+
+The one direction worth pursuing is timeliness. The Gaussian MMD had the
+highest detection rate of any detector, a median lead of zero days where the
+\paLDA\ statistic sits a month behind, and the largest fraction of detections
+preceding the $1\%$ crossing. Those differences are inside the critical
+difference and were not pre-registered, so they are a hypothesis for a
+follow-up study rather than a finding.
+
+\subsection{Recommendations}
+
+\begin{enumerate}
+\item Replace the episode rule. Set the operating point from a permutation null
+on the magnitude statistic rather than from a self-estimated baseline plus
+$\delta$, and report the realised false-alarm rate. \S\ref{sec:res-calib} shows
+this brings the spurious-episode rate from $73.5\%$ to $10\%$. Do not
+substitute a $p$-value alarm, for the reason given in the same section.
+
+\item Report the evidence shift rather than the flagged fraction. It is the
+same fit and a better summary, at no additional cost.
+
+\item Justify $K>1$ on a task where it matters, or drop it. The mixture buys
+$0.018$ $\AUC$ on this task, which survives neither multiplicity correction nor
+the Nemenyi comparison. Sub-lineage resolution is a more plausible setting for
+it than whole-population detection.
+
+\item Present attribution as a property of the divergence. Drop the
+flagged-only pool, or keep it as a cost saving and report the precision it
+costs.
+
+\item Reconsider the name. ``paLDA'' implies the per-sequence topic proportions
+of latent Dirichlet allocation, which the model does not have. It assigns one
+profile per sequence and is a mixture of unigrams in the sense of
+\citet[\S4.2]{blei2003}.
+\end{enumerate}
+
+\subsection{Limitations}
+
+The ground truth \eqref{eq:prev} is retrospective and derived from published
+signatures rather than deposited Pango assignments, so it measures when a
+lineage's defining residues became common in this sample, not when a
+public-health agency designated it.
+
+The dataset is a subsample of GISAID with collection dates but no submission
+dates. A genuine real-time replay, which would separate when a sequence was
+collected from when it became available, is therefore not possible with these
+files, and it remains the single experiment that would most strengthen any
+surveillance claim.
+
+Omicron BA.1 is not scorable here at all. Windows are monthly and no other
+length was tried. Kernel statistics are capped at 500 sequences per window,
+which bounds their power.
+
+The conventions $\rho = 0.8$ in \eqref{eq:prev}, the one-window buffer in
+\eqref{eq:labels} and the $0.2$ thresholds in the attributable set were fixed
+before results were seen and applied identically to every detector and pool,
+but they were not varied, so their influence is unquantified.
+
+Finally, 21 countries is enough to separate weak detectors from strong ones and
+not enough to rank the strong ones against each other. That is the explicit
+message of Figure~\ref{fig:cd} rather than a caveat to it.
+
+\section{Conclusion}
+
+We set out to test whether a mixture of position-specific residue profiles
+provides a surveillance statistic that detects emerging SARS-CoV-2 lineages
+earlier, more reliably, or more interpretably than simpler alternatives. On 21
+countries and 89 emergence events the answer is: not earlier, not reliably
+better, and interpretably, but the interpretability is supplied by a divergence
+over residue frequencies that needs no model.
+
+The method's own alarm rule declares emergences in three-quarters of series
+where nothing is happening, and one of its three published England episodes
+does not survive a one-month correction to how windows are cut. We also report
+that a kernel two-sample test, though the only exactly calibrated detector
+available, is the least useful one, because on an evolving pathogen the null it
+tests is false every month.
+
+The parts of the approach that do hold up are a label-free magnitude statistic
+on arriving sequences and residue-level attribution specific to an alarm. Both
+hold up well enough to be worth building on, provided they are built on a
+decision rule with a stated operating point.
+
+\section*{Data and code availability}
+
+All analysis code, the experiment scripts, the lineage signature definitions
+and the figure-generation code are released with this manuscript. Every result
+table underlying the figures is included. The sequence matrix is derived from
+GISAID and is subject to its terms of access.
